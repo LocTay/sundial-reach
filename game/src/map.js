@@ -1,9 +1,44 @@
-// Real-time terrain-baked circular Minimap and interactive full-screen Topographic World Atlas.
+// Shaded-relief illustrated Topographic & Nautical World Atlas + real-time circular Minimap.
 
 import { CAUSEWAYS, LANDMARKS, THERMAL_COLUMNS, WORLD_CONFIG } from './config.js';
-import { sampleTerrainHeight } from './terrain.js';
+import { sampleTerrainHeight, sampleTerrainNormal } from './terrain.js';
 
-function bakeTerrainChart(width, height) {
+function drawCompassRose(ctx, cx, cy, radius) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = 'rgba(244, 193, 93, 0.42)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+  ctx.stroke();
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const len = i % 2 === 0 ? radius * 1.12 : radius * 0.68;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = i === 0 ? 'rgba(232, 92, 74, 0.75)' : 'rgba(244, 193, 93, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(0, -len);
+    ctx.lineTo(radius * 0.16, 0);
+    ctx.lineTo(0, radius * 0.18);
+    ctx.lineTo(-radius * 0.16, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = 'rgba(255, 238, 190, 0.8)';
+  ctx.font = '800 11px Segoe UI, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('N', 0, -radius * 1.24);
+  ctx.restore();
+}
+
+function bakeTerrainChart(width, height, withCompass = false) {
   const off = document.createElement('canvas');
   off.width = width;
   off.height = height;
@@ -12,6 +47,11 @@ function bakeTerrainChart(width, height) {
   const half = WORLD_CONFIG.halfSize;
   const span = WORLD_CONFIG.size;
 
+  // Sun direction for 3D cartographic relief hillshading!
+  const sunX = -0.62;
+  const sunY = 0.56;
+  const sunZ = -0.55;
+
   for (let py = 0; py < height; py++) {
     const z = -half + (py / (height - 1)) * span;
     for (let px = 0; px < width; px++) {
@@ -19,27 +59,50 @@ function bakeTerrainChart(width, height) {
       const h = sampleTerrainHeight(x, z);
       const idx = (py * width + px) * 4;
 
-      let r = 18; let g = 58; let b = 82;
-      if (h < -4.2) {
-        r = 16; g = 52; b = 78;
-      } else if (h < 0) {
-        // Turquoise shallow shoals
-        r = 34; g = 128; b = 138;
+      let r = 16;
+      let g = 52;
+      let b = 78;
+
+      if (h < -5.8) {
+        // Deep sapphire bathymetry with subtle depth contour bands
+        const band = Math.abs((h % 2.5) + 1.25) > 1.08 ? 0.92 : 1.0;
+        r = Math.round(15 * band);
+        g = Math.round(49 * band);
+        b = Math.round(76 * band);
+      } else if (h < -2.2) {
+        r = 22; g = 82; b = 108;
+      } else if (h < 0.0) {
+        // Vibrant turquoise coral lagoon shallows
+        const t = (h + 2.2) / 2.2;
+        r = Math.round(28 + t * 44);
+        g = Math.round(118 + t * 58);
+        b = Math.round(134 + t * 32);
       } else if (h < 2.4) {
-        // Warm sandy coastline
-        r = 228; g = 207; b = 160;
+        // Warm golden shoreline sand + crisp dark coastal ink outline
+        const coastLine = h < 0.45 ? 0.72 : 1.0;
+        r = Math.round(236 * coastLine);
+        g = Math.round(214 * coastLine);
+        b = Math.round(164 * coastLine);
       } else {
-        // Elevation-banded topographic land tones + subtle contour lines every 7m
-        const t = Math.min(1, h / 44);
-        r = Math.round(92 + t * 135);
-        g = Math.round(145 + t * 62);
-        b = Math.round(86 + t * 56);
-        const contour = Math.abs((h % 7) - 3.5);
-        if (contour > 3.15) {
-          r = Math.round(r * 0.82);
-          g = Math.round(g * 0.82);
-          b = Math.round(b * 0.82);
+        // Directional 3D hillshaded topographic elevation relief!
+        const n = sampleTerrainNormal(x, z);
+        const shade = Math.max(0.58, Math.min(1.32, 0.72 + (n.x * sunX + n.y * sunY + n.z * sunZ) * 0.62));
+        const t = Math.min(1, h / 42);
+        let lr = 96 + t * 128;
+        let lg = 148 + t * 56;
+        let lb = 84 + t * 58;
+
+        // Crisp hypsometric elevation contour lines every 6.5m
+        const contour = Math.abs((h % 6.5) - 3.25);
+        if (contour > 2.95) {
+          lr *= 0.80;
+          lg *= 0.80;
+          lb *= 0.80;
         }
+
+        r = Math.min(255, Math.round(lr * shade));
+        g = Math.min(255, Math.round(lg * shade));
+        b = Math.min(255, Math.round(lb * shade));
       }
 
       img.data[idx] = r;
@@ -51,7 +114,7 @@ function bakeTerrainChart(width, height) {
 
   ctx.putImageData(img, 0, 0);
 
-  // Subtle nautical rhumb grid lines
+  // Nautical rhumb lines & chart grid
   ctx.strokeStyle = 'rgba(244, 193, 93, 0.14)';
   ctx.lineWidth = 1;
   for (let i = 1; i < 6; i++) {
@@ -61,20 +124,35 @@ function bakeTerrainChart(width, height) {
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke();
   }
 
-  // Draw paved stone causeways directly on the baked chart
-  ctx.strokeStyle = 'rgba(255, 240, 200, 0.72)';
-  ctx.lineWidth = Math.max(2, width / 170);
+  // Radiating compass rhumb lines from center Sundial Spire
+  if (withCompass) {
+    ctx.strokeStyle = 'rgba(244, 193, 93, 0.08)';
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.5, height * 0.5);
+      ctx.lineTo(width * 0.5 + Math.cos(a) * width, height * 0.5 + Math.sin(a) * width);
+      ctx.stroke();
+    }
+    drawCompassRose(ctx, width - 64, 68, 34);
+  }
+
+  // Paved stone causeways with dark border casing
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const road of CAUSEWAYS) {
-    ctx.beginPath();
-    road.points.forEach(([rx, rz], idx) => {
-      const cx = ((rx + half) / span) * width;
-      const cy = ((rz + half) / span) * height;
-      if (idx === 0) ctx.moveTo(cx, cy);
-      else ctx.lineTo(cx, cy);
-    });
-    ctx.stroke();
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass === 0 ? 'rgba(32, 26, 18, 0.65)' : 'rgba(255, 242, 204, 0.92)';
+    ctx.lineWidth = pass === 0 ? Math.max(4, width / 115) : Math.max(2.2, width / 190);
+    for (const road of CAUSEWAYS) {
+      ctx.beginPath();
+      road.points.forEach(([rx, rz], idx) => {
+        const cx = ((rx + half) / span) * width;
+        const cy = ((rz + half) / span) * height;
+        if (idx === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.stroke();
+    }
   }
 
   return off;
@@ -91,8 +169,8 @@ export function createMapSystem(onSetWaypoint) {
   const closeBtn = document.getElementById('atlas-close-btn');
   const coordsEl = document.getElementById('minimap-coords');
 
-  const chartMini = bakeTerrainChart(256, 256);
-  const chartFull = bakeTerrainChart(760, 540);
+  const chartMini = bakeTerrainChart(256, 256, false);
+  const chartFull = bakeTerrainChart(760, 540, true);
   const half = WORLD_CONFIG.halfSize;
   const span = WORLD_CONFIG.size;
 
@@ -156,7 +234,6 @@ export function createMapSystem(onSetWaypoint) {
     const h = miniCanvas.height;
     miniCtx.clearRect(0, 0, w, h);
 
-    // Zoomed world chart centered around the player (north-up)
     const viewSpan = 560;
     const scale = w / viewSpan;
     miniCtx.save();
@@ -164,7 +241,7 @@ export function createMapSystem(onSetWaypoint) {
     miniCtx.arc(w / 2, h / 2, w / 2, 0, Math.PI * 2);
     miniCtx.clip();
 
-    miniCtx.fillStyle = '#10344e';
+    miniCtx.fillStyle = '#0f314d';
     miniCtx.fillRect(0, 0, w, h);
 
     const sx = ((player.x - viewSpan / 2 + half) / span) * chartMini.width;
@@ -178,7 +255,6 @@ export function createMapSystem(onSetWaypoint) {
       my: h / 2 + (wz - player.z) * scale,
     });
 
-    // Dashed golden route line to active target
     if (activeTarget) {
       const tp = toMini(activeTarget.x, activeTarget.z);
       miniCtx.save();
@@ -197,7 +273,6 @@ export function createMapSystem(onSetWaypoint) {
       miniCtx.fill();
     }
 
-    // Landmark & relay icons
     for (const lm of LANDMARKS) {
       const p = toMini(lm.x, lm.z);
       const relay = relays.find((r) => r.id === lm.id);
@@ -210,7 +285,6 @@ export function createMapSystem(onSetWaypoint) {
       miniCtx.stroke();
     }
 
-    // Windskiff marker
     if (!player.mounted) {
       const sp = toMini(skiff.x, skiff.z);
       miniCtx.fillStyle = '#4be3d6';
@@ -219,7 +293,6 @@ export function createMapSystem(onSetWaypoint) {
       miniCtx.fill();
     }
 
-    // Directional player arrow at center
     miniCtx.save();
     miniCtx.translate(w / 2, h / 2);
     miniCtx.rotate(-player.yaw + Math.PI);
@@ -236,7 +309,6 @@ export function createMapSystem(onSetWaypoint) {
     miniCtx.stroke();
     miniCtx.restore();
 
-    // Small wind vector indicator in top-left of minimap
     miniCtx.save();
     miniCtx.translate(34, 34);
     miniCtx.rotate(Math.atan2(wind.z, wind.x));
@@ -264,21 +336,41 @@ export function createMapSystem(onSetWaypoint) {
     atlasCtx.clearRect(0, 0, w, h);
     atlasCtx.drawImage(chartFull, 0, 0, w, h);
 
-    // Draw thermal updraft zones
+    // Ornate double-lined brass nautical chart border
+    atlasCtx.strokeStyle = 'rgba(244, 193, 93, 0.5)';
+    atlasCtx.lineWidth = 2;
+    atlasCtx.strokeRect(8, 8, w - 16, h - 16);
+
+    // Golden energy alignment ley-lines connecting aligned relays to the Sundial Spire!
+    const spirePt = worldToChart(0, 0, w, h);
+    for (const r of relays) {
+      if (!r.aligned) continue;
+      const rp = worldToChart(r.x, r.z, w, h);
+      atlasCtx.save();
+      atlasCtx.strokeStyle = 'rgba(101, 232, 172, 0.62)';
+      atlasCtx.lineWidth = 2.6;
+      atlasCtx.beginPath();
+      atlasCtx.moveTo(rp.cx, rp.cy);
+      atlasCtx.lineTo(spirePt.cx, spirePt.cy);
+      atlasCtx.stroke();
+      atlasCtx.restore();
+    }
+
+    // Thermal updraft vortex icons
     for (const th of THERMAL_COLUMNS) {
       const p = worldToChart(th.x, th.z, w, h);
-      atlasCtx.strokeStyle = 'rgba(255, 226, 138, 0.45)';
-      atlasCtx.lineWidth = 1.4;
+      atlasCtx.strokeStyle = 'rgba(255, 226, 138, 0.52)';
+      atlasCtx.lineWidth = 1.5;
       atlasCtx.beginPath();
       atlasCtx.arc(p.cx, p.cy, 8, 0, Math.PI * 2);
       atlasCtx.stroke();
     }
 
-    // Draw player's charted exploration trail
+    // Player's charted exploration trail
     if (trail.length > 1) {
       atlasCtx.save();
-      atlasCtx.strokeStyle = 'rgba(255, 108, 92, 0.8)';
-      atlasCtx.lineWidth = 2.6;
+      atlasCtx.strokeStyle = 'rgba(255, 108, 92, 0.88)';
+      atlasCtx.lineWidth = 2.8;
       atlasCtx.beginPath();
       trail.forEach((pt, idx) => {
         const p = worldToChart(pt.x, pt.z, w, h);
@@ -289,14 +381,14 @@ export function createMapSystem(onSetWaypoint) {
       atlasCtx.restore();
     }
 
-    // Draw active golden route line
+    // Active golden route line
     if (activeTarget) {
       const p0 = worldToChart(player.x, player.z, w, h);
       const p1 = worldToChart(activeTarget.x, activeTarget.z, w, h);
       atlasCtx.save();
       atlasCtx.setLineDash([8, 6]);
       atlasCtx.strokeStyle = '#ffe184';
-      atlasCtx.lineWidth = 3;
+      atlasCtx.lineWidth = 3.2;
       atlasCtx.beginPath();
       atlasCtx.moveTo(p0.cx, p0.cy);
       atlasCtx.lineTo(p1.cx, p1.cy);
@@ -307,12 +399,12 @@ export function createMapSystem(onSetWaypoint) {
       atlasCtx.strokeStyle = '#f4c15d';
       atlasCtx.lineWidth = 3;
       atlasCtx.beginPath();
-      atlasCtx.arc(p1.cx, p1.cy, 7, 0, Math.PI * 2);
+      atlasCtx.arc(p1.cx, p1.cy, 7.5, 0, Math.PI * 2);
       atlasCtx.fill();
       atlasCtx.stroke();
     }
 
-    // Draw all 7 named landmarks & relay badges
+    // Landmark medallions & crisp pill banners
     atlasCtx.font = '700 12px Segoe UI, system-ui, sans-serif';
     atlasCtx.textAlign = 'center';
     for (const lm of LANDMARKS) {
@@ -322,17 +414,21 @@ export function createMapSystem(onSetWaypoint) {
       atlasCtx.strokeStyle = '#121a26';
       atlasCtx.lineWidth = 2.2;
       atlasCtx.beginPath();
-      atlasCtx.arc(p.cx, p.cy, lm.id === 'sundial-spire' ? 8.5 : 6.5, 0, Math.PI * 2);
+      atlasCtx.arc(p.cx, p.cy, lm.id === 'sundial-spire' ? 8.8 : 6.6, 0, Math.PI * 2);
       atlasCtx.fill();
       atlasCtx.stroke();
 
-      // Label pill (place below dot for Lantern Harbor so nearby Windskiff icon stays unobstructed)
       const label = lm.shortName;
-      const tw = atlasCtx.measureText(label).width + 12;
-      const labelY = lm.id === 'lantern-harbor' ? p.cy + 13 : p.cy - 26;
-      atlasCtx.fillStyle = 'rgba(15, 22, 33, 0.86)';
-      atlasCtx.fillRect(p.cx - tw / 2, labelY, tw, 17);
-      atlasCtx.fillStyle = '#fff5dc';
+      const tw = atlasCtx.measureText(label).width + 14;
+      const labelY = lm.id === 'lantern-harbor' ? p.cy + 13 : p.cy - 27;
+      atlasCtx.fillStyle = 'rgba(14, 21, 31, 0.88)';
+      atlasCtx.strokeStyle = 'rgba(244, 193, 93, 0.42)';
+      atlasCtx.lineWidth = 1;
+      atlasCtx.beginPath();
+      atlasCtx.roundRect(p.cx - tw / 2, labelY, tw, 18, 5);
+      atlasCtx.fill();
+      atlasCtx.stroke();
+      atlasCtx.fillStyle = '#fff6df';
       atlasCtx.fillText(label, p.cx, labelY + 13);
     }
 
@@ -352,7 +448,7 @@ export function createMapSystem(onSetWaypoint) {
     atlasCtx.strokeStyle = '#ffffff';
     atlasCtx.lineWidth = 2.4;
     atlasCtx.beginPath();
-    atlasCtx.arc(pp.cx, pp.cy, 7, 0, Math.PI * 2);
+    atlasCtx.arc(pp.cx, pp.cy, 7.2, 0, Math.PI * 2);
     atlasCtx.fill();
     atlasCtx.stroke();
 

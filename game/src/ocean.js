@@ -1,10 +1,10 @@
-// Stylized GLSL ocean shader with shoreline depth foam, animated swells, Fresnel reflection, and sun glitter.
+// Stylized GLSL ocean shader with underwater coral caustics, Gerstner swells, lacy surf foam, and golden sun glitter.
 
 import * as THREE from 'three';
 import { WORLD_CONFIG } from './config.js';
 import { sampleTerrainHeight } from './terrain.js';
 
-function createTerrainHeightTexture(resolution = 192) {
+function createTerrainHeightTexture(resolution = 256) {
   const data = new Uint8Array(resolution * resolution * 4);
   const half = WORLD_CONFIG.halfSize;
   const span = WORLD_CONFIG.size;
@@ -14,7 +14,6 @@ function createTerrainHeightTexture(resolution = 192) {
     for (let ix = 0; ix < resolution; ix++) {
       const x = -half + (ix / (resolution - 1)) * span;
       const h = sampleTerrainHeight(x, z);
-      // Map height [-12, 48] into [0, 255]
       const encoded = Math.max(0, Math.min(255, Math.round(((h + 12) / 60) * 255)));
       const idx = (iy * resolution + ix) * 4;
       data[idx] = encoded;
@@ -34,14 +33,12 @@ function createTerrainHeightTexture(resolution = 192) {
 const OCEAN_VERTEX = `
   uniform float uTime;
   varying vec3 vWorldPos;
-  varying vec2 vUv;
 
   void main() {
-    vUv = uv;
     vec4 wp = modelMatrix * vec4(position, 1.0);
-    float w1 = sin(wp.x * 0.055 + uTime * 1.45) * 0.22;
-    float w2 = cos(wp.z * 0.068 - uTime * 1.15) * 0.18;
-    float w3 = sin((wp.x + wp.z) * 0.032 + uTime * 0.85) * 0.14;
+    float w1 = sin(wp.x * 0.052 + uTime * 1.45) * 0.24;
+    float w2 = cos(wp.z * 0.064 - uTime * 1.18) * 0.19;
+    float w3 = sin((wp.x * 0.7 + wp.z * 0.9) * 0.036 + uTime * 0.9) * 0.16;
     wp.y += w1 + w2 + w3;
     vWorldPos = wp.xyz;
     gl_Position = projectionMatrix * viewMatrix * wp;
@@ -58,60 +55,87 @@ const OCEAN_FRAGMENT = `
   uniform float uWorldSize;
 
   varying vec3 vWorldPos;
-  varying vec2 vUv;
+
+  // Procedural shimmering underwater sun-caustic network
+  float causticPattern(vec2 p, float t) {
+    vec2 uv1 = p * 0.22 + vec2(t * 0.18, -t * 0.14);
+    vec2 uv2 = p * 0.29 + vec2(-t * 0.15, t * 0.21);
+    float a = abs(sin(uv1.x + sin(uv1.y * 1.3)) + cos(uv1.y + cos(uv1.x * 1.2)));
+    float b = abs(sin(uv2.x - cos(uv2.y * 1.4)) + cos(uv2.y - sin(uv2.x * 1.1)));
+    float c = pow(clamp(1.0 - min(a, b) * 0.55, 0.0, 1.0), 3.2);
+    return c;
+  }
 
   void main() {
     vec2 mapUv = (vWorldPos.xz + uWorldSize * 0.5) / uWorldSize;
+    float inBounds = step(0.0, mapUv.x) * step(mapUv.x, 1.0) * step(0.0, mapUv.y) * step(mapUv.y, 1.0);
     float hSample = texture2D(uHeightMap, clamp(mapUv, 0.0, 1.0)).r;
-    float terrainH = hSample * 60.0 - 12.0;
+    float terrainH = mix(-12.0, hSample * 60.0 - 12.0, inBounds);
     float waterDepth = max(0.0, vWorldPos.y - terrainH);
 
-    // Analytic wave normal for shimmering highlights
-    float nx = cos(vWorldPos.x * 0.09 + uTime * 1.6) * 0.11 + cos((vWorldPos.x - vWorldPos.z) * 0.14 + uTime * 1.2) * 0.06;
-    float nz = -sin(vWorldPos.z * 0.10 - uTime * 1.35) * 0.11 + sin((vWorldPos.x + vWorldPos.z) * 0.12 + uTime * 0.9) * 0.06;
+    // Multi-layered wave normal for crisp sun-path sparkles
+    float nx = cos(vWorldPos.x * 0.11 + uTime * 1.7) * 0.12
+             + cos((vWorldPos.x - vWorldPos.z) * 0.21 + uTime * 1.3) * 0.07
+             + sin(vWorldPos.x * 0.42 - uTime * 2.3) * 0.035;
+    float nz = -sin(vWorldPos.z * 0.12 - uTime * 1.4) * 0.12
+             + sin((vWorldPos.x + vWorldPos.z) * 0.19 + uTime * 1.0) * 0.07
+             + cos(vWorldPos.z * 0.39 + uTime * 2.1) * 0.035;
     vec3 N = normalize(vec3(-nx, 1.0, -nz));
     vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 L = normalize(uSunDir);
 
-    // Shallow turquoise shoals blending into deep Mediterranean cobalt
-    vec3 shallowCol = vec3(0.20, 0.78, 0.76);
-    vec3 midCol     = vec3(0.08, 0.45, 0.64);
-    vec3 deepCol    = vec3(0.04, 0.22, 0.40);
+    // Crystal turquoise reef shallows -> vibrant Mediterranean azure -> deep sapphire (converted to Linear HDR!)
+    vec3 reefSand   = pow(vec3(0.28, 0.84, 0.76), vec3(2.2));
+    vec3 turquoise  = pow(vec3(0.08, 0.58, 0.70), vec3(2.2));
+    vec3 azureMid   = pow(vec3(0.05, 0.34, 0.58), vec3(2.2));
+    vec3 deepCobalt = pow(vec3(0.02, 0.16, 0.36), vec3(2.2));
 
-    float tShallow = smoothstep(0.0, 4.8, waterDepth);
-    float tDeep = smoothstep(3.5, 11.5, waterDepth);
-    vec3 waterCol = mix(shallowCol, midCol, tShallow);
-    waterCol = mix(waterCol, deepCol, tDeep);
+    vec3 waterCol = mix(reefSand, turquoise, smoothstep(0.0, 2.4, waterDepth));
+    waterCol = mix(waterCol, azureMid, smoothstep(2.0, 6.2, waterDepth));
+    waterCol = mix(waterCol, deepCobalt, smoothstep(5.5, 13.0, waterDepth));
 
-    // Fresnel sky bounce
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-    waterCol = mix(waterCol, uSkyHorizon * 0.95, fresnel * 0.62);
+    // Underwater dancing sun caustics in shallow lagoons & canyon channels
+    float shallowMask = 1.0 - smoothstep(0.4, 6.0, waterDepth);
+    if (shallowMask > 0.01) {
+      float caust = causticPattern(vWorldPos.xz + N.xz * 2.5, uTime);
+      waterCol += vec3(0.48, 0.94, 0.88) * caust * shallowMask * 0.45;
+    }
 
-    // Golden sun specular sparkle
+    // Subsurface turquoise wave-crest glow toward sun
+    float sss = pow(clamp(dot(V, -L + N * 0.6), 0.0, 1.0), 3.0) * 0.22;
+    waterCol += vec3(0.14, 0.72, 0.68) * sss;
+
+    // Fresnel sky reflection
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+    waterCol = mix(waterCol, uSkyHorizon * 0.96, fresnel * 0.58);
+
+    // Crisp sun specular path + diamond water glitter
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(N, H), 0.0), 96.0);
-    float broadSpec = pow(max(dot(N, H), 0.0), 18.0) * 0.18;
-    waterCol += uSunColor * (spec * 1.35 + broadSpec);
+    float specSharp = pow(max(dot(N, H), 0.0), 150.0) * 2.1;
+    float specSoft  = pow(max(dot(N, H), 0.0), 22.0) * 0.22;
+    waterCol += uSunColor * (specSharp + specSoft);
 
-    // Animated shoreline whitecap foam rings around islands & causeways
-    float ripple = sin(waterDepth * 3.8 - uTime * 2.8 + sin(vWorldPos.x * 0.15) * 1.4);
-    float shoreFoam = (1.0 - smoothstep(0.15, 2.3, waterDepth)) * smoothstep(0.15, 0.85, ripple * 0.5 + 0.55);
-    float innerEdge = 1.0 - smoothstep(0.0, 0.65, waterDepth);
-    float foam = clamp(shoreFoam * 0.72 + innerEdge * 0.85, 0.0, 1.0);
-    waterCol = mix(waterCol, vec3(0.95, 0.98, 0.98), foam * 0.85);
+    // Double-band lacy shoreline surf foam
+    float wavePhase = sin(waterDepth * 4.4 - uTime * 3.1 + sin(vWorldPos.x * 0.18 + vWorldPos.z * 0.15) * 1.6);
+    float outerBand = (1.0 - smoothstep(0.2, 2.5, waterDepth)) * smoothstep(0.25, 0.82, wavePhase * 0.5 + 0.5);
+    float beachEdge = 1.0 - smoothstep(0.0, 0.68, waterDepth);
+    float foam = clamp(outerBand * 0.78 + beachEdge * 0.92, 0.0, 1.0);
+    waterCol = mix(waterCol, vec3(0.98, 0.99, 1.0), foam * 0.9);
 
-    // Atmospheric distance fog dissolving cleanly into horizon before ocean disc edge
+    // Smooth atmospheric horizon blend
     float dist = length(cameraPosition - vWorldPos);
-    float fogFactor = smoothstep(260.0, 920.0, dist);
+    float fogFactor = smoothstep(280.0, 940.0, dist);
     waterCol = mix(waterCol, uFogColor, fogFactor);
 
-    gl_FragColor = vec4(waterCol, 0.95);
+    float alpha = mix(0.88, 0.98, smoothstep(0.0, 2.2, waterDepth));
+    alpha = max(alpha, foam * 0.96);
+    gl_FragColor = vec4(waterCol, alpha);
   }
 `;
 
 export function createOceanSystem() {
-  const heightMap = createTerrainHeightTexture(192);
-  const geo = new THREE.CircleGeometry(2400, 96);
+  const heightMap = createTerrainHeightTexture(256);
+  const geo = new THREE.CircleGeometry(2400, 112);
   geo.rotateX(-Math.PI / 2);
 
   const uniforms = {
