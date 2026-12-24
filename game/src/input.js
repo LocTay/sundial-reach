@@ -1,4 +1,4 @@
-// Keyboard, mouse drag/pointer-lock orbit, scroll zoom, and one-shot action inputs.
+// Keyboard movement, route selection hotkeys (1/2/3), Windskiff/Glider controls, and mouse parallax drag.
 
 export function createInputController(canvas, callbacks) {
   const keys = new Set();
@@ -11,9 +11,7 @@ export function createInputController(canvas, callbacks) {
     jumpPressed: false,
     interactPressed: false,
     summonPressed: false,
-    lookDx: 0,
-    lookDy: 0,
-    wheelDelta: 0,
+    lookPan: { x: 0, y: 0 },
     dragging: false,
   };
 
@@ -27,8 +25,11 @@ export function createInputController(canvas, callbacks) {
     }
     if (!keys.has(code)) {
       if (code === 'Space') state.jumpPressed = true;
-      if (code === 'KeyE') state.interactPressed = true;
+      if (code === 'KeyE' || code === 'KeyF') state.interactPressed = true;
       if (code === 'KeyV') state.summonPressed = true;
+      if (code === 'Digit1') callbacks.onSelectRoute?.(1);
+      if (code === 'Digit2') callbacks.onSelectRoute?.(2);
+      if (code === 'Digit3') callbacks.onSelectRoute?.(3);
       if (code === 'KeyM') callbacks.onToggleAtlas?.();
       if (code === 'KeyT') callbacks.onCycleTime?.();
     }
@@ -51,24 +52,14 @@ export function createInputController(canvas, callbacks) {
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement === canvas) {
-      state.lookDx += e.movementX;
-      state.lookDy += e.movementY;
-    } else if (state.dragging) {
-      state.lookDx += e.clientX - lastX;
-      state.lookDy += e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-    }
+    if (!state.dragging) return;
+    const dx = (e.clientX - lastX) / Math.max(400, window.innerWidth);
+    const dy = (e.clientY - lastY) / Math.max(300, window.innerHeight);
+    lastX = e.clientX;
+    lastY = e.clientY;
+    state.lookPan.x = Math.max(-0.45, Math.min(0.45, state.lookPan.x + dx * 0.9));
+    state.lookPan.y = Math.max(-0.35, Math.min(0.35, state.lookPan.y + dy * 0.9));
   });
-
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      state.wheelDelta += e.deltaY;
-    },
-    { passive: true }
-  );
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -85,9 +76,6 @@ export function createInputController(canvas, callbacks) {
     state.jumpPressed = false;
     state.interactPressed = false;
     state.summonPressed = false;
-    state.lookDx = 0;
-    state.lookDy = 0;
-    state.wheelDelta = 0;
   }
 
   return { sampleFrame, clearTransient };

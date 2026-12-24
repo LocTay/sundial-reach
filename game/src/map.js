@@ -1,204 +1,38 @@
-// Shaded-relief illustrated Topographic & Nautical World Atlas + real-time circular Minimap.
+// Live Illustrated Mini-Chart & Full-Screen Interactive Illustrated World Atlas rendering over atlas-chart.webp.
 
-import { CAUSEWAYS, LANDMARKS, THERMAL_COLUMNS, WORLD_CONFIG } from './config.js';
-import { sampleTerrainHeight, sampleTerrainNormal } from './terrain.js';
+import { LANDMARKS } from './config.js';
+import { sampleRouteCurve } from './routes.js';
+import { atlasUVToWorld, worldToAtlasUV } from './terrain.js';
 
-function drawCompassRose(ctx, cx, cy, radius) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.strokeStyle = 'rgba(244, 193, 93, 0.42)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
-  ctx.stroke();
-
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    const len = i % 2 === 0 ? radius * 1.12 : radius * 0.68;
-    ctx.save();
-    ctx.rotate(a);
-    ctx.fillStyle = i === 0 ? 'rgba(232, 92, 74, 0.75)' : 'rgba(244, 193, 93, 0.55)';
-    ctx.beginPath();
-    ctx.moveTo(0, -len);
-    ctx.lineTo(radius * 0.16, 0);
-    ctx.lineTo(0, radius * 0.18);
-    ctx.lineTo(-radius * 0.16, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  ctx.fillStyle = 'rgba(255, 238, 190, 0.8)';
-  ctx.font = '800 11px Segoe UI, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('N', 0, -radius * 1.24);
-  ctx.restore();
-}
-
-function bakeTerrainChart(width, height, withCompass = false) {
-  const off = document.createElement('canvas');
-  off.width = width;
-  off.height = height;
-  const ctx = off.getContext('2d');
-  const img = ctx.createImageData(width, height);
-  const half = WORLD_CONFIG.halfSize;
-  const span = WORLD_CONFIG.size;
-
-  // Sun direction for 3D cartographic relief hillshading!
-  const sunX = -0.62;
-  const sunY = 0.56;
-  const sunZ = -0.55;
-
-  for (let py = 0; py < height; py++) {
-    const z = -half + (py / (height - 1)) * span;
-    for (let px = 0; px < width; px++) {
-      const x = -half + (px / (width - 1)) * span;
-      const h = sampleTerrainHeight(x, z);
-      const idx = (py * width + px) * 4;
-
-      let r = 16;
-      let g = 52;
-      let b = 78;
-
-      if (h < -5.8) {
-        // Deep sapphire bathymetry with subtle depth contour bands
-        const band = Math.abs((h % 2.5) + 1.25) > 1.08 ? 0.92 : 1.0;
-        r = Math.round(15 * band);
-        g = Math.round(49 * band);
-        b = Math.round(76 * band);
-      } else if (h < -2.2) {
-        r = 22; g = 82; b = 108;
-      } else if (h < 0.0) {
-        // Vibrant turquoise coral lagoon shallows
-        const t = (h + 2.2) / 2.2;
-        r = Math.round(28 + t * 44);
-        g = Math.round(118 + t * 58);
-        b = Math.round(134 + t * 32);
-      } else if (h < 2.4) {
-        // Warm golden shoreline sand + crisp dark coastal ink outline
-        const coastLine = h < 0.45 ? 0.72 : 1.0;
-        r = Math.round(236 * coastLine);
-        g = Math.round(214 * coastLine);
-        b = Math.round(164 * coastLine);
-      } else {
-        // Directional 3D hillshaded topographic elevation relief!
-        const n = sampleTerrainNormal(x, z);
-        const shade = Math.max(0.58, Math.min(1.32, 0.72 + (n.x * sunX + n.y * sunY + n.z * sunZ) * 0.62));
-        const t = Math.min(1, h / 42);
-        let lr = 96 + t * 128;
-        let lg = 148 + t * 56;
-        let lb = 84 + t * 58;
-
-        // Crisp hypsometric elevation contour lines every 6.5m
-        const contour = Math.abs((h % 6.5) - 3.25);
-        if (contour > 2.95) {
-          lr *= 0.80;
-          lg *= 0.80;
-          lb *= 0.80;
-        }
-
-        r = Math.min(255, Math.round(lr * shade));
-        g = Math.min(255, Math.round(lg * shade));
-        b = Math.min(255, Math.round(lb * shade));
-      }
-
-      img.data[idx] = r;
-      img.data[idx + 1] = g;
-      img.data[idx + 2] = b;
-      img.data[idx + 3] = 255;
-    }
-  }
-
-  ctx.putImageData(img, 0, 0);
-
-  // Nautical rhumb lines & chart grid
-  ctx.strokeStyle = 'rgba(244, 193, 93, 0.14)';
-  ctx.lineWidth = 1;
-  for (let i = 1; i < 6; i++) {
-    const gx = (width * i) / 6;
-    const gy = (height * i) / 6;
-    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, height); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke();
-  }
-
-  // Radiating compass rhumb lines from center Sundial Spire
-  if (withCompass) {
-    ctx.strokeStyle = 'rgba(244, 193, 93, 0.08)';
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6;
-      ctx.beginPath();
-      ctx.moveTo(width * 0.5, height * 0.5);
-      ctx.lineTo(width * 0.5 + Math.cos(a) * width, height * 0.5 + Math.sin(a) * width);
-      ctx.stroke();
-    }
-    drawCompassRose(ctx, width - 64, 68, 34);
-  }
-
-  // Paved stone causeways with dark border casing
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const pass of [0, 1]) {
-    ctx.strokeStyle = pass === 0 ? 'rgba(32, 26, 18, 0.65)' : 'rgba(255, 242, 204, 0.92)';
-    ctx.lineWidth = pass === 0 ? Math.max(4, width / 115) : Math.max(2.2, width / 190);
-    for (const road of CAUSEWAYS) {
-      ctx.beginPath();
-      road.points.forEach(([rx, rz], idx) => {
-        const cx = ((rx + half) / span) * width;
-        const cy = ((rz + half) / span) * height;
-        if (idx === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      });
-      ctx.stroke();
-    }
-  }
-
-  return off;
-}
-
-export function createMapSystem(onSetWaypoint) {
+export function createMapSystem(atlasImage, callbacks) {
   const miniCanvas = document.getElementById('minimap-canvas');
   const miniCtx = miniCanvas.getContext('2d');
+  const miniCard = document.getElementById('minichart-card');
+  const miniProgress = document.getElementById('minichart-progress');
+
   const atlasCanvas = document.getElementById('atlas-canvas');
   const atlasCtx = atlasCanvas.getContext('2d');
   const atlasOverlay = document.getElementById('atlas-overlay');
-  const atlasList = document.getElementById('atlas-landmark-list');
-  const atlasRouteInfo = document.getElementById('atlas-route-info');
   const closeBtn = document.getElementById('atlas-close-btn');
-  const coordsEl = document.getElementById('minimap-coords');
-
-  const chartMini = bakeTerrainChart(256, 256, false);
-  const chartFull = bakeTerrainChart(760, 540, true);
-  const half = WORLD_CONFIG.halfSize;
-  const span = WORLD_CONFIG.size;
+  const statusEl = document.getElementById('atlas-route-status');
 
   let isAtlasOpen = false;
 
-  function worldToChart(x, z, w, h) {
-    return {
-      cx: ((x + half) / span) * w,
-      cy: ((z + half) / span) * h,
-    };
-  }
-
-  function chartToWorld(cx, cy, w, h) {
-    return {
-      x: (cx / w) * span - half,
-      z: (cy / h) * span - half,
-    };
-  }
+  miniCard.addEventListener('click', () => setAtlasOpen(true));
+  closeBtn.addEventListener('click', () => setAtlasOpen(false));
 
   atlasCanvas.addEventListener('click', (ev) => {
     const rect = atlasCanvas.getBoundingClientRect();
-    const cx = ((ev.clientX - rect.left) / rect.width) * atlasCanvas.width;
-    const cy = ((ev.clientY - rect.top) / rect.height) * atlasCanvas.height;
-    const wp = chartToWorld(cx, cy, atlasCanvas.width, atlasCanvas.height);
-    onSetWaypoint(wp.x, wp.z, 'Charted Route Pin');
+    const u = Math.max(0.04, Math.min(0.96, (ev.clientX - rect.left) / rect.width));
+    const v = Math.max(0.06, Math.min(0.94, (ev.clientY - rect.top) / rect.height));
+    const hit = atlasUVToWorld(u, v);
+    callbacks.onSetWaypoint?.(
+      hit.x,
+      hit.z,
+      hit.matchedLandmark ? hit.matchedLandmark.name : 'Charted Sea Waypoint',
+      hit.matchedLandmark || { id: 'custom-pin', atlasU: u, atlasV: v, shortName: 'Custom Pin', name: 'Charted Waypoint' }
+    );
   });
-
-  closeBtn.addEventListener('click', () => setAtlasOpen(false));
 
   function setAtlasOpen(open) {
     isAtlasOpen = open;
@@ -210,259 +44,234 @@ export function createMapSystem(onSetWaypoint) {
     return isAtlasOpen;
   }
 
-  function updateLandmarkSidebar(relays, player, activeTarget) {
-    atlasList.innerHTML = '';
-    for (const lm of LANDMARKS) {
-      const relayObj = relays.find((r) => r.id === lm.id);
-      const dist = Math.round(Math.hypot(lm.x - player.x, lm.z - player.z));
-      const li = document.createElement('li');
-      li.className = 'landmark-item';
-      const statusText = relayObj ? (relayObj.aligned ? 'ALIGNED' : `${dist}m`) : `${dist}m`;
-      const doneClass = relayObj?.aligned ? ' done' : '';
-      li.innerHTML = `<span>${lm.shortName}</span><span class="landmark-status${doneClass}">${statusText}</span>`;
-      li.addEventListener('click', () => onSetWaypoint(lm.x, lm.z, lm.name));
-      atlasList.appendChild(li);
+  function getTargetUV(activeTarget) {
+    if (!activeTarget) return { u: 0.495, v: 0.455 };
+    if (typeof activeTarget.atlasU === 'number' && typeof activeTarget.atlasV === 'number') {
+      return { u: activeTarget.atlasU, v: activeTarget.atlasV };
     }
-    if (activeTarget) {
-      const d = Math.round(Math.hypot(activeTarget.x - player.x, activeTarget.z - player.z));
-      atlasRouteInfo.textContent = `Active route: ${activeTarget.label} (${d}m)`;
-    }
+    return worldToAtlasUV(activeTarget.x, activeTarget.z);
   }
 
-  function drawMinimap(player, skiff, relays, activeTarget, wind) {
+  function drawMiniChart(player, skiff, relays, questState) {
     const w = miniCanvas.width;
     const h = miniCanvas.height;
     miniCtx.clearRect(0, 0, w, h);
+    miniCtx.drawImage(atlasImage, 0, 0, w, h);
 
-    const viewSpan = 560;
-    const scale = w / viewSpan;
-    miniCtx.save();
-    miniCtx.beginPath();
-    miniCtx.arc(w / 2, h / 2, w / 2, 0, Math.PI * 2);
-    miniCtx.clip();
-
-    miniCtx.fillStyle = '#0f314d';
+    // Subtle dark vignette around edges for pin contrast
+    const grad = miniCtx.createRadialGradient(w * 0.5, h * 0.5, w * 0.22, w * 0.5, h * 0.5, w * 0.62);
+    grad.addColorStop(0, 'rgba(8, 20, 22, 0)');
+    grad.addColorStop(1, 'rgba(6, 18, 20, 0.36)');
+    miniCtx.fillStyle = grad;
     miniCtx.fillRect(0, 0, w, h);
 
-    const sx = ((player.x - viewSpan / 2 + half) / span) * chartMini.width;
-    const sy = ((player.z - viewSpan / 2 + half) / span) * chartMini.height;
-    const sw = (viewSpan / span) * chartMini.width;
-    const sh = (viewSpan / span) * chartMini.height;
-    miniCtx.drawImage(chartMini, sx, sy, sw, sh, 0, 0, w, h);
+    const spireX = LANDMARKS[0].atlasU * w;
+    const spireY = LANDMARKS[0].atlasV * h;
 
-    const toMini = (wx, wz) => ({
-      mx: w / 2 + (wx - player.x) * scale,
-      my: h / 2 + (wz - player.z) * scale,
-    });
-
-    if (activeTarget) {
-      const tp = toMini(activeTarget.x, activeTarget.z);
-      miniCtx.save();
-      miniCtx.setLineDash([5, 4]);
-      miniCtx.strokeStyle = '#ffe184';
-      miniCtx.lineWidth = 2.4;
+    // Aligned relay ley-lines into Spire
+    for (const r of relays) {
+      if (!r.aligned) continue;
+      miniCtx.strokeStyle = 'rgba(102, 242, 178, 0.78)';
+      miniCtx.lineWidth = 1.6;
       miniCtx.beginPath();
-      miniCtx.moveTo(w / 2, h / 2);
-      miniCtx.lineTo(tp.mx, tp.my);
+      miniCtx.moveTo(r.atlasU * w, r.atlasV * h);
+      miniCtx.lineTo(spireX, spireY);
+      miniCtx.stroke();
+    }
+
+    const pUV = worldToAtlasUV(player.x, player.z);
+    const px = pUV.u * w;
+    const py = pUV.v * h;
+
+    // Active plotted route curve
+    if (questState.activeTarget && questState.activeRoute) {
+      const tUV = getTargetUV(questState.activeTarget);
+      const pts = sampleRouteCurve({ x: px, y: py }, { x: tUV.u * w, y: tUV.v * h }, questState.activeRoute.curveBias, 14);
+      miniCtx.save();
+      miniCtx.setLineDash([4, 3]);
+      miniCtx.strokeStyle = questState.activeRoute.color;
+      miniCtx.lineWidth = 2;
+      miniCtx.beginPath();
+      pts.forEach((pt, idx) => (idx === 0 ? miniCtx.moveTo(pt.x, pt.y) : miniCtx.lineTo(pt.x, pt.y)));
       miniCtx.stroke();
       miniCtx.restore();
-
-      miniCtx.fillStyle = '#ffe184';
-      miniCtx.beginPath();
-      miniCtx.arc(tp.mx, tp.my, 5, 0, Math.PI * 2);
-      miniCtx.fill();
     }
 
+    // Landmark pins
     for (const lm of LANDMARKS) {
-      const p = toMini(lm.x, lm.z);
-      const relay = relays.find((r) => r.id === lm.id);
-      miniCtx.fillStyle = relay ? (relay.aligned ? '#65e892' : '#f4c15d') : '#ffffff';
+      const lx = lm.atlasU * w;
+      const ly = lm.atlasV * h;
+      const rel = relays.find((r) => r.id === lm.id);
+      miniCtx.fillStyle = rel ? (rel.aligned ? '#64f0a8' : '#f3c464') : '#fff6dc';
       miniCtx.beginPath();
-      miniCtx.arc(p.mx, p.my, relay ? 4.4 : 3.6, 0, Math.PI * 2);
-      miniCtx.fill();
-      miniCtx.strokeStyle = '#141d28';
-      miniCtx.lineWidth = 1.4;
-      miniCtx.stroke();
-    }
-
-    if (!player.mounted) {
-      const sp = toMini(skiff.x, skiff.z);
-      miniCtx.fillStyle = '#4be3d6';
-      miniCtx.beginPath();
-      miniCtx.arc(sp.mx, sp.my, 4.2, 0, Math.PI * 2);
+      miniCtx.arc(lx, ly, lm.id === 'sundial-spire' ? 4.2 : 3.2, 0, Math.PI * 2);
       miniCtx.fill();
     }
 
-    miniCtx.save();
-    miniCtx.translate(w / 2, h / 2);
-    miniCtx.rotate(-player.yaw + Math.PI);
-    miniCtx.fillStyle = '#ff5b4d';
+    // Player glowing dot
+    miniCtx.fillStyle = '#ff624f';
     miniCtx.strokeStyle = '#ffffff';
-    miniCtx.lineWidth = 1.6;
+    miniCtx.lineWidth = 1.5;
     miniCtx.beginPath();
-    miniCtx.moveTo(0, -8);
-    miniCtx.lineTo(6, 6);
-    miniCtx.lineTo(0, 3);
-    miniCtx.lineTo(-6, 6);
-    miniCtx.closePath();
+    miniCtx.arc(px, py, 4.4, 0, Math.PI * 2);
     miniCtx.fill();
     miniCtx.stroke();
-    miniCtx.restore();
 
-    miniCtx.save();
-    miniCtx.translate(34, 34);
-    miniCtx.rotate(Math.atan2(wind.z, wind.x));
-    miniCtx.strokeStyle = 'rgba(255, 226, 138, 0.85)';
-    miniCtx.lineWidth = 2;
-    miniCtx.beginPath();
-    miniCtx.moveTo(-8, 0);
-    miniCtx.lineTo(8, 0);
-    miniCtx.lineTo(3, -4);
-    miniCtx.moveTo(8, 0);
-    miniCtx.lineTo(3, 4);
-    miniCtx.stroke();
-    miniCtx.restore();
-
-    miniCtx.restore();
-
-    const ew = player.x < 0 ? `${Math.round(-player.x)}W` : `${Math.round(player.x)}E`;
-    const ns = player.z < 0 ? `${Math.round(-player.z)}N` : `${Math.round(player.z)}S`;
-    coordsEl.textContent = `${ew} · ${ns}`;
+    miniProgress.textContent = `${questState.alignedRelays}/${relays.length} lit`;
   }
 
-  function drawFullAtlas(player, skiff, relays, trail, activeTarget) {
+  function drawFullAtlas(elapsed, player, skiff, relays, trail, questState) {
     const w = atlasCanvas.width;
     const h = atlasCanvas.height;
     atlasCtx.clearRect(0, 0, w, h);
-    atlasCtx.drawImage(chartFull, 0, 0, w, h);
+    atlasCtx.drawImage(atlasImage, 0, 0, w, h);
 
-    // Ornate double-lined brass nautical chart border
-    atlasCtx.strokeStyle = 'rgba(244, 193, 93, 0.5)';
-    atlasCtx.lineWidth = 2;
-    atlasCtx.strokeRect(8, 8, w - 16, h - 16);
+    // Subtle atmospheric contrast glaze so golden ley-lines & pins gleam
+    atlasCtx.fillStyle = 'rgba(6, 18, 22, 0.14)';
+    atlasCtx.fillRect(0, 0, w, h);
 
-    // Golden energy alignment ley-lines connecting aligned relays to the Sundial Spire!
-    const spirePt = worldToChart(0, 0, w, h);
+    const spireX = LANDMARKS[0].atlasU * w;
+    const spireY = LANDMARKS[0].atlasV * h;
+
+    // 1. Glowing emerald alignment beams from aligned Sun-Relays to Great Sundial Spire
     for (const r of relays) {
       if (!r.aligned) continue;
-      const rp = worldToChart(r.x, r.z, w, h);
+      const rx = r.atlasU * w;
+      const ry = r.atlasV * h;
       atlasCtx.save();
-      atlasCtx.strokeStyle = 'rgba(101, 232, 172, 0.62)';
-      atlasCtx.lineWidth = 2.6;
+      atlasCtx.shadowColor = '#58f2b0';
+      atlasCtx.shadowBlur = 12;
+      atlasCtx.strokeStyle = 'rgba(112, 248, 186, 0.88)';
+      atlasCtx.lineWidth = 3.0;
       atlasCtx.beginPath();
-      atlasCtx.moveTo(rp.cx, rp.cy);
-      atlasCtx.lineTo(spirePt.cx, spirePt.cy);
+      atlasCtx.moveTo(rx, ry);
+      atlasCtx.lineTo(spireX, spireY);
       atlasCtx.stroke();
       atlasCtx.restore();
     }
 
-    // Thermal updraft vortex icons
-    for (const th of THERMAL_COLUMNS) {
-      const p = worldToChart(th.x, th.z, w, h);
-      atlasCtx.strokeStyle = 'rgba(255, 226, 138, 0.52)';
-      atlasCtx.lineWidth = 1.5;
-      atlasCtx.beginPath();
-      atlasCtx.arc(p.cx, p.cy, 8, 0, Math.PI * 2);
-      atlasCtx.stroke();
-    }
-
-    // Player's charted exploration trail
+    // 2. Player exploration trail
     if (trail.length > 1) {
       atlasCtx.save();
-      atlasCtx.strokeStyle = 'rgba(255, 108, 92, 0.88)';
-      atlasCtx.lineWidth = 2.8;
+      atlasCtx.strokeStyle = 'rgba(255, 118, 96, 0.82)';
+      atlasCtx.lineWidth = 2.4;
       atlasCtx.beginPath();
       trail.forEach((pt, idx) => {
-        const p = worldToChart(pt.x, pt.z, w, h);
-        if (idx === 0) atlasCtx.moveTo(p.cx, p.cy);
-        else atlasCtx.lineTo(p.cx, p.cy);
+        const uv = worldToAtlasUV(pt.x, pt.z);
+        if (idx === 0) atlasCtx.moveTo(uv.u * w, uv.v * h);
+        else atlasCtx.lineTo(uv.u * w, uv.v * h);
       });
       atlasCtx.stroke();
       atlasCtx.restore();
     }
 
-    // Active golden route line
-    if (activeTarget) {
-      const p0 = worldToChart(player.x, player.z, w, h);
-      const p1 = worldToChart(activeTarget.x, activeTarget.z, w, h);
-      atlasCtx.save();
-      atlasCtx.setLineDash([8, 6]);
-      atlasCtx.strokeStyle = '#ffe184';
-      atlasCtx.lineWidth = 3.2;
-      atlasCtx.beginPath();
-      atlasCtx.moveTo(p0.cx, p0.cy);
-      atlasCtx.lineTo(p1.cx, p1.cy);
-      atlasCtx.stroke();
-      atlasCtx.restore();
+    // 3. All 3 tactical routes previewed + active selected route highlighted!
+    const pUV = worldToAtlasUV(player.x, player.z);
+    const px = pUV.u * w;
+    const py = pUV.v * h;
 
-      atlasCtx.fillStyle = '#ffffff';
-      atlasCtx.strokeStyle = '#f4c15d';
-      atlasCtx.lineWidth = 3;
-      atlasCtx.beginPath();
-      atlasCtx.arc(p1.cx, p1.cy, 7.5, 0, Math.PI * 2);
-      atlasCtx.fill();
-      atlasCtx.stroke();
+    if (questState.activeTarget) {
+      const tUV = getTargetUV(questState.activeTarget);
+      const tx = tUV.u * w;
+      const ty = tUV.v * h;
+
+      for (const rt of questState.availableRoutes) {
+        const isSel = questState.activeRoute && rt.index === questState.activeRoute.index;
+        const pts = sampleRouteCurve({ x: px, y: py }, { x: tx, y: ty }, rt.curveBias, 24);
+        atlasCtx.save();
+        atlasCtx.setLineDash(isSel ? [9, 6] : [4, 6]);
+        atlasCtx.strokeStyle = isSel ? rt.color : 'rgba(255, 234, 178, 0.28)';
+        atlasCtx.lineWidth = isSel ? 3.4 : 1.5;
+        if (isSel) {
+          atlasCtx.shadowColor = rt.color;
+          atlasCtx.shadowBlur = 10;
+        }
+        atlasCtx.beginPath();
+        pts.forEach((pt, idx) => (idx === 0 ? atlasCtx.moveTo(pt.x, pt.y) : atlasCtx.lineTo(pt.x, pt.y)));
+        atlasCtx.stroke();
+        atlasCtx.restore();
+      }
     }
 
-    // Landmark medallions & crisp pill banners
-    atlasCtx.font = '700 12px Segoe UI, system-ui, sans-serif';
+    // 4. Crisp Illustrated Landmark Pins & Shadowed Labels matching the painted islands 1:1
     atlasCtx.textAlign = 'center';
     for (const lm of LANDMARKS) {
-      const p = worldToChart(lm.x, lm.z, w, h);
-      const relay = relays.find((r) => r.id === lm.id);
-      atlasCtx.fillStyle = relay ? (relay.aligned ? '#65e892' : '#f4c15d') : '#ffffff';
-      atlasCtx.strokeStyle = '#121a26';
+      const lx = lm.atlasU * w;
+      const ly = lm.atlasV * h;
+      const rel = relays.find((r) => r.id === lm.id);
+      const isSpire = lm.id === 'sundial-spire';
+      const pinCol = rel ? (rel.aligned ? '#64f0a8' : '#f4c562') : '#fff5d6';
+
+      // Soft pulsing halo
+      const haloR = (isSpire ? 18 : 13) + Math.sin(elapsed * 2.5 + lx) * 2;
+      const hGrad = atlasCtx.createRadialGradient(lx, ly, 2, lx, ly, haloR);
+      hGrad.addColorStop(0, pinCol);
+      hGrad.addColorStop(1, 'rgba(244, 197, 98, 0)');
+      atlasCtx.fillStyle = hGrad;
+      atlasCtx.beginPath();
+      atlasCtx.arc(lx, ly, haloR, 0, Math.PI * 2);
+      atlasCtx.fill();
+
+      atlasCtx.fillStyle = pinCol;
+      atlasCtx.strokeStyle = '#0a1c1e';
       atlasCtx.lineWidth = 2.2;
       atlasCtx.beginPath();
-      atlasCtx.arc(p.cx, p.cy, lm.id === 'sundial-spire' ? 8.8 : 6.6, 0, Math.PI * 2);
+      atlasCtx.arc(lx, ly, isSpire ? 7.5 : 5.8, 0, Math.PI * 2);
       atlasCtx.fill();
       atlasCtx.stroke();
 
+      // Label pill above/below pin
       const label = lm.shortName;
-      const tw = atlasCtx.measureText(label).width + 14;
-      const labelY = lm.id === 'lantern-harbor' ? p.cy + 13 : p.cy - 27;
-      atlasCtx.fillStyle = 'rgba(14, 21, 31, 0.88)';
-      atlasCtx.strokeStyle = 'rgba(244, 193, 93, 0.42)';
-      atlasCtx.lineWidth = 1;
+      atlasCtx.font = '700 13px Georgia, serif';
+      const tw = atlasCtx.measureText(label).width + 18;
+      const labelY = lm.id === 'pine-observatory' ? ly + 13 : ly - 31;
+
+      atlasCtx.fillStyle = 'rgba(8, 25, 25, 0.86)';
+      atlasCtx.strokeStyle = rel?.aligned ? 'rgba(100, 240, 168, 0.65)' : 'rgba(243, 196, 100, 0.55)';
+      atlasCtx.lineWidth = 1.2;
       atlasCtx.beginPath();
-      atlasCtx.roundRect(p.cx - tw / 2, labelY, tw, 18, 5);
+      atlasCtx.roundRect(lx - tw * 0.5, labelY, tw, 21, 6);
       atlasCtx.fill();
       atlasCtx.stroke();
-      atlasCtx.fillStyle = '#fff6df';
-      atlasCtx.fillText(label, p.cx, labelY + 13);
+
+      atlasCtx.fillStyle = '#fff9ea';
+      atlasCtx.fillText(label, lx, labelY + 15);
     }
 
-    // Windskiff icon
-    const sp = worldToChart(skiff.x, skiff.z, w, h);
-    atlasCtx.fillStyle = '#4be3d6';
-    atlasCtx.strokeStyle = '#10202b';
-    atlasCtx.lineWidth = 2;
-    atlasCtx.beginPath();
-    atlasCtx.arc(sp.cx, sp.cy, 6, 0, Math.PI * 2);
-    atlasCtx.fill();
-    atlasCtx.stroke();
+    // 5. Windskiff & Cartographer markers
+    if (!player.mounted) {
+      const sUV = worldToAtlasUV(skiff.x, skiff.z);
+      atlasCtx.fillStyle = '#4ce8d8';
+      atlasCtx.strokeStyle = '#092024';
+      atlasCtx.lineWidth = 2;
+      atlasCtx.beginPath();
+      atlasCtx.arc(sUV.u * w, sUV.v * h, 6, 0, Math.PI * 2);
+      atlasCtx.fill();
+      atlasCtx.stroke();
+    }
 
-    // Player icon
-    const pp = worldToChart(player.x, player.z, w, h);
-    atlasCtx.fillStyle = '#ff5b4d';
+    atlasCtx.fillStyle = '#ff624f';
     atlasCtx.strokeStyle = '#ffffff';
-    atlasCtx.lineWidth = 2.4;
+    atlasCtx.lineWidth = 2.5;
     atlasCtx.beginPath();
-    atlasCtx.arc(pp.cx, pp.cy, 7.2, 0, Math.PI * 2);
+    atlasCtx.arc(px, py, 7.2, 0, Math.PI * 2);
     atlasCtx.fill();
     atlasCtx.stroke();
 
-    updateLandmarkSidebar(relays, player, activeTarget);
+    if (questState.activeTarget && questState.activeRoute) {
+      const dist = Math.round(Math.hypot(questState.activeTarget.x - player.x, questState.activeTarget.z - player.z));
+      statusEl.textContent = `Active route: [${questState.activeRoute.index}] ${questState.activeRoute.name} → ${questState.activeTarget.shortName} (${dist}m)`;
+    }
   }
 
   return {
     isAtlasOpen: () => isAtlasOpen,
     setAtlasOpen,
     toggleAtlas,
-    update(player, skiff, relays, trail, activeTarget, wind) {
-      drawMinimap(player, skiff, relays, activeTarget, wind);
+    update(elapsed, player, skiff, relays, trail, questState) {
+      drawMiniChart(player, skiff, relays, questState);
       if (isAtlasOpen) {
-        drawFullAtlas(player, skiff, relays, trail, activeTarget);
+        drawFullAtlas(elapsed, player, skiff, relays, trail, questState);
       }
     },
   };

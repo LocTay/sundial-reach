@@ -1,109 +1,78 @@
-// Sundial Reach v2 — Main game bootstrap, HDR bloom post-processing, PBR procedural textures, wildlife, and loop.
+// Sundial Reach v3 — Main bootstrap orchestrating offline painterly assets, 2.5D parallax engine, physics, routes, and Atlas.
 
-import * as THREE from 'three';
+import { loadPainterlyAssets } from './assets.js';
 import { createAudioEngine } from './audio.js';
-import { createExplorationCamera } from './camera.js';
-import { createCartographerMesh, createWindskiffMesh } from './character.js';
-import { LANDMARKS, WORLD_CONFIG } from './config.js';
-import { buildWorldPropsAndFlora } from './flora.js';
+import { LANDMARKS, TIME_PRESETS } from './config.js';
 import { createHudController } from './hud.js';
 import { createInputController } from './input.js';
-import { buildAllLandmarks } from './landmarks.js';
 import { createMapSystem } from './map.js';
-import { createOceanSystem } from './ocean.js';
+import { createPainterlyRenderer } from './painterly.js';
 import { createMovementSystem } from './physics.js';
-import { createPostProcessor } from './postfx.js';
 import { createQuestSystem } from './quests.js';
-import { createSkyAndAtmosphere } from './sky.js';
-import { buildTerrainMesh, sampleTerrainHeight } from './terrain.js';
-import { createProceduralTextures } from './textures.js';
-import { createWildlifeAndTraffic } from './wildlife.js';
 
-function bootstrapSundialReach() {
+async function bootstrapSundialReach() {
   const canvas = document.getElementById('game-canvas');
   const titleOverlay = document.getElementById('title-overlay');
   const startBtn = document.getElementById('start-btn');
 
-  // WebGL Renderer feeding our custom MSAA + Golden Bloom + ACES Post-Processing pipeline
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-
-  const scene = new THREE.Scene();
-  const textures = createProceduralTextures(renderer);
-  scene.environment = textures.envMap;
-  scene.environmentIntensity = 0.72;
-
-  const postfx = createPostProcessor(renderer);
-
-  // Build world modules with procedural PBR textures
-  const sky = createSkyAndAtmosphere(scene);
-  const terrainMesh = buildTerrainMesh(textures);
-  scene.add(terrainMesh);
-
-  const ocean = createOceanSystem();
-  scene.add(ocean.mesh);
-
-  const landmarkRig = buildAllLandmarks(scene, textures);
-  const floraRig = buildWorldPropsAndFlora(scene, textures);
-  const wildlife = createWildlifeAndTraffic(scene, textures);
-
-  const avatar = createCartographerMesh(textures);
-  const skiffMesh = createWindskiffMesh(textures);
-  scene.add(avatar.root, skiffMesh.root);
-
+  const assets = await loadPainterlyAssets();
+  const renderer = createPainterlyRenderer(canvas, assets);
   const movement = createMovementSystem();
-  const camRig = createExplorationCamera(window.innerWidth / window.innerHeight);
-  const quests = createQuestSystem(scene, landmarkRig, floraRig);
-  const hud = createHudController();
+  const quests = createQuestSystem();
   const audio = createAudioEngine();
 
-  const maps = createMapSystem((wx, wz, label) => {
-    quests.setCustomWaypoint(wx, wz, label);
-    hud.showNotification('ROUTE PLOTTED', label, 'Follow the golden route line on your minimap & sky motes', 3.0);
-  });
-
+  let timePresetIndex = 0;
   let gameStarted = false;
 
+  const hud = createHudController({
+    onSelectRoute(idx) {
+      quests.selectRoute(idx);
+      audio.playEffect('shard');
+    },
+  });
+
+  const maps = createMapSystem(assets.atlasChart, {
+    onSetWaypoint(wx, wz, label, matchedLm) {
+      quests.setCustomWaypoint(wx, wz, label, matchedLm);
+      audio.playEffect('cairn');
+    },
+  });
+
   const input = createInputController(canvas, {
+    onSelectRoute(idx) {
+      if (!gameStarted) return;
+      quests.selectRoute(idx);
+      audio.playEffect('shard');
+    },
     onToggleAtlas() {
       if (!gameStarted) return;
       maps.toggleAtlas();
     },
     onCycleTime() {
       if (!gameStarted) return;
-      const preset = sky.cycleTimePreset();
-      hud.showNotification('SUNDIAL TIME', preset.name, 'Lighting & horizon shifted across the Reach', 2.4);
+      timePresetIndex = (timePresetIndex + 1) % TIME_PRESETS.length;
+      hud.showNotification(
+        `✦ ${TIME_PRESETS[timePresetIndex].name.toUpperCase()}`,
+        'SUNLIGHT & LAGOON REFLECTIONS SHIFTED ACROSS THE REACH',
+        2.6
+      );
     },
   });
 
-  function startGame() {
+  startBtn.addEventListener('click', () => {
     if (gameStarted) return;
     gameStarted = true;
     titleOverlay.classList.add('hidden');
     hud.showHud(true);
     audio.init();
     hud.showNotification(
-      'EXPEDITION BEGINS',
-      'Lantern Harbor Overlook',
-      'Follow the causeway or board your Windskiff [E] to align the 5 Sun-Relays',
-      4.5
+      '✦ EXPEDITION BEGUN AT LANTERN HARBOR',
+      'WALK THE CAUSEWAY [1], SAIL THE WINDSKIFF [2], OR RIDE CANYON THERMALS [3]',
+      4.2
     );
-  }
-
-  startBtn.addEventListener('click', startGame);
-
-  window.addEventListener('resize', () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    renderer.setSize(w, h);
-    postfx.resize();
-    camRig.camera.aspect = w / h;
-    camRig.camera.updateProjectionMatrix();
   });
+
+  window.addEventListener('resize', () => renderer.resize());
 
   const viewParam = new URLSearchParams(window.location.search).get('view');
   if (viewParam) {
@@ -116,88 +85,95 @@ function bootstrapSundialReach() {
   function applyShowcaseState(mode) {
     const { player, skiff, trail } = movement;
     if (mode === 'vista') {
-      // Hero cover shot: Cartographer on right cobble shoulder, Sun-Emblem Windskiff clearly separated in turquoise cove on left,
-      // lit stone causeway leading straight up to the razor-sharp Great Sundial Spire + 3 rotating brass rings + Observatory!
-      player.x = -153;
-      player.z = 152;
-      player.y = sampleTerrainHeight(player.x, player.z);
-      player.yaw = Math.PI * 0.76;
-      skiff.x = -149;
-      skiff.z = 136;
-      skiff.y = Math.max(WORLD_CONFIG.skiffWaterHover, sampleTerrainHeight(skiff.x, skiff.z) + 0.55);
-      skiff.yaw = Math.PI * 0.62;
-      camRig.setAngles(-Math.PI * 0.24, 0.05, 14.5, 2.45);
-      sky.setTimePreset(0);
+      // Shot 1 (Cover): On foot at Lantern Harbor cobblestone overlook facing Great Sundial Spire & Windmills
+      player.x = -205;
+      player.z = 182;
+      player.speed = 14;
+      player.mounted = false;
+      player.gliding = false;
+      quests.selectRoute(1);
+      quests.setCustomWaypoint(-340, -75, 'Saltglass Windmill Ridge', LANDMARKS[2]);
+      timePresetIndex = 0;
     } else if (mode === 'skiff') {
-      // High-speed trimaran Windskiff banking through turquoise coral shoals toward Cedarwatch Lighthouse & craggy sea-arch
-      landmarkRig.relays[0].aligned = true;
-      quests.state.alignedRelays = 1;
-      quests.state.collectedShards = 7;
-      quests.state.discoveredCairns = 2;
+      // Shot 2 (Vehicle): Sailing Sun-Compass Windskiff across Coral Shoals toward Cedarwatch Lighthouse
+      quests.relays[0].aligned = true;
+      quests.relays[1].aligned = true;
+      quests.state.alignedRelays = 2;
+      quests.state.collectedShards = 9;
+      quests.state.discoveredCairns = 3;
       player.mounted = true;
-      skiff.x = 76;
-      skiff.z = 186;
-      skiff.y = WORLD_CONFIG.skiffWaterHover;
-      skiff.yaw = Math.PI * 0.45;
-      skiff.vx = Math.sin(skiff.yaw) * 38;
-      skiff.vz = Math.cos(skiff.yaw) * 38;
-      skiff.speed = 38;
-      skiff.onWater = true;
+      player.gliding = false;
+      player.x = 205;
+      player.z = 185;
+      player.speed = 39;
+      skiff.x = 205;
+      skiff.z = 185;
+      skiff.speed = 39;
       skiff.windBoost = true;
-      skiff.steerVisual = -0.25;
-      player.x = skiff.x - Math.sin(skiff.yaw) * 0.45;
-      player.y = skiff.y + 0.85;
-      player.z = skiff.z - Math.cos(skiff.yaw) * 0.45;
-      player.yaw = skiff.yaw;
-      player.speed = 38;
-      camRig.setAngles(skiff.yaw + Math.PI - 0.22, 0.09, 17.5, 2.05);
-      sky.setTimePreset(0);
+      quests.selectRoute(2);
+      quests.setCustomWaypoint(295, 145, 'Cedarwatch Lighthouse', LANDMARKS[5]);
+      quests.state.log = [
+        { title: 'Sun-Compass Skiff', sub: 'riding 14 kt tailwind across coral reef', tag: 'sailing' },
+        { title: 'Pine Observatory', sub: 'second solar beam linked to the Spire', tag: '2 of 5' },
+        { title: 'Cedarwatch Reef', sub: 'reach the striped lighthouse pier ahead', tag: '145m' },
+      ];
+      timePresetIndex = 0;
     } else if (mode === 'glider') {
-      // Soaring NE (yaw = 2.52 rad in +Z-south coords!) on gull-wing Wind-Glider looking STRAIGHT THROUGH all 7 open Roman arches
-      // of Amber Canyon Viaduct spanning the carved turquoise canyon gorge!
-      landmarkRig.relays[0].aligned = true;
-      landmarkRig.relays[1].aligned = true;
-      landmarkRig.relays[2].aligned = true;
+      // Shot 3 (Aerial): Soaring on Gull-Wing Wind-Glider over Amber Canyon 7-Arch Roman Viaduct & Relay Shrine
+      quests.relays[0].aligned = true;
+      quests.relays[1].aligned = true;
+      quests.relays[2].aligned = true;
       quests.state.alignedRelays = 3;
-      quests.state.collectedShards = 14;
-      quests.state.discoveredCairns = 4;
+      quests.state.collectedShards = 16;
+      quests.state.discoveredCairns = 5;
       player.mounted = false;
       player.grounded = false;
       player.gliding = true;
       player.inThermal = true;
-      player.x = 184;
-      player.z = -86;
-      player.y = 44;
-      player.yaw = 2.52;
-      player.speed = 27;
-      camRig.setAngles(player.yaw - Math.PI + 0.06, 0.11, 14.2, 1.55);
-      sky.setTimePreset(2); // Amber Sunset
+      player.x = 228;
+      player.z = -142;
+      player.y = 48;
+      player.speed = 42;
+      quests.selectRoute(3);
+      quests.setCustomWaypoint(295, 145, 'Cedarwatch Lighthouse', LANDMARKS[5]);
+      quests.state.log = [
+        { title: 'Amber Viaduct Lit', sub: 'seven Roman arches carry the third beam', tag: '+relay' },
+        { title: 'Gull-Wing Glider', sub: 'climbing golden gorge thermal updraft', tag: 'soaring' },
+        { title: 'Expedition Task', sub: '2 coastal relays remain along the south sea', tag: '3 of 5' },
+      ];
+      hud.showNotification(
+        '✦ AMBER CANYON RELAY ALIGNED',
+        'SEVEN ARCHES LINKED · 3 OF 5 SUN-RELAYS SHINE INTO THE GREAT SPIRE',
+        99
+      );
+      timePresetIndex = 2; // Amber Twilight
     } else if (mode === 'atlas') {
-      // Hillshaded Nautical & Topographic World Atlas with ley-lines, charted red trail & custom golden route
-      landmarkRig.relays[0].aligned = true;
-      landmarkRig.relays[1].aligned = true;
-      quests.state.alignedRelays = 2;
-      quests.state.collectedShards = 11;
-      quests.state.discoveredCairns = 3;
-      player.x = -52;
-      player.z = 54;
-      player.y = sampleTerrainHeight(player.x, player.z);
-      player.yaw = Math.PI * 0.6;
+      // Shot 4 (World Chart): Full-screen Illustrated Archipelago Atlas showing 3 aligned beams & plotted sea route
+      quests.relays[0].aligned = true;
+      quests.relays[1].aligned = true;
+      quests.relays[2].aligned = true;
+      quests.state.alignedRelays = 3;
+      quests.state.collectedShards = 14;
+      quests.state.discoveredCairns = 4;
+      player.x = -35;
+      player.z = 15;
+      skiff.x = 95;
+      skiff.z = 165;
       trail.length = 0;
       [
-        [-174, 166], [-148, 144], [-108, 112], [-72, 74], [-40, 36],
-        [-112, -26], [-195, -54], [-268, -70], [-195, -172], [-96, -274],
-        [-64, -148], [-32, -40], [-52, 54],
+        [-245, 225], [-160, 140], [-55, 25], [-185, -55], [-340, -75],
+        [-260, -195], [-185, -310], [-75, -145], [85, -85], [275, -165],
+        [115, -55], [-35, 15],
       ].forEach(([tx, tz]) => trail.push({ x: tx, z: tz }));
-      quests.setCustomWaypoint(204, -135, LANDMARKS[4].name);
-      camRig.setAngles(-Math.PI * 0.22, 0.18, 16, 1.9);
+      quests.selectRoute(2);
+      quests.setCustomWaypoint(295, 145, 'Cedarwatch Lighthouse', LANDMARKS[5]);
       maps.setAtlasOpen(true);
-      sky.setTimePreset(0);
+      timePresetIndex = 0;
     }
   }
 
   let lastTime = performance.now();
-  let elapsed = 3.2;
+  let elapsed = 3.6;
 
   function frame(now) {
     requestAnimationFrame(frame);
@@ -205,84 +181,75 @@ function bootstrapSundialReach() {
     lastTime = now;
     elapsed += dt;
 
-    const wind = sky.getWindVector();
+    const windAngle = Math.PI * 0.24 + Math.sin(elapsed * 0.05) * 0.25;
+    const wind = {
+      x: Math.cos(windAngle),
+      z: -Math.sin(windAngle),
+      knots: 14,
+      cardinal: 'NE',
+    };
+
     const inp = input.sampleFrame();
 
     if (gameStarted && !maps.isAtlasOpen() && !viewParam) {
-      if (inp.summonPressed) {
-        if (movement.summonSkiff()) {
-          audio.playEffect('mount');
-          hud.showNotification('WINDSKIFF SUMMONED', 'Sail Craft Ready', 'Press [E] to board and ride across land or sea', 2.4);
-        }
+      if (inp.summonPressed && movement.summonSkiff()) {
+        audio.playEffect('mount');
+        hud.showNotification('✦ WINDSKIFF SUMMONED', 'PRESS [E] TO BOARD YOUR SUN-COMPASS TRIMARAN', 2.4);
       }
 
-      const interaction = quests.findNearbyInteraction(movement.player, movement.isNearSkiff(12));
+      const interaction = quests.findNearbyInteraction(movement.player, movement.isNearSkiff(42));
       if (inp.interactPressed && interaction) {
         if (interaction.type === 'skiff') {
           const res = movement.toggleMount();
           if (res === 'mounted' || res === 'dismounted') audio.playEffect('mount');
         } else {
           quests.triggerInteraction(interaction, {
-            onNotify: (k, t, s) => hud.showNotification(k, t, s),
-            onChime: (kind) => audio.playEffect(kind),
+            onNotify: (h, d) => hud.showNotification(h, d),
+            onChime: (k) => audio.playEffect(k),
           });
         }
       }
 
-      const { jumped } = movement.update(dt, inp, camRig.state.yaw, wind, quests.state.collectedShards);
+      const { jumped } = movement.update(dt, inp, wind, quests.state.collectedShards);
       if (jumped) audio.playEffect('jump');
 
-      quests.update(dt, elapsed, movement.player, {
-        onNotify: (k, t, s) => hud.showNotification(k, t, s),
-        onChime: (kind) => audio.playEffect(kind),
+      quests.update(movement.player, wind, {
+        onNotify: (h, d) => hud.showNotification(h, d),
+        onChime: (k) => audio.playEffect(k),
       });
-
-      camRig.update(dt, movement.player, inp);
       audio.update(dt, movement.player);
-
-      const postInteract = quests.findNearbyInteraction(movement.player, movement.isNearSkiff(12));
-      hud.update(
-        dt,
-        movement.player,
-        movement.skiff,
-        quests.state,
-        landmarkRig.relays,
-        postInteract,
-        camRig.state.yaw,
-        wind,
-        sky.getPreset().name
-      );
-      maps.update(movement.player, movement.skiff, landmarkRig.relays, movement.trail, quests.state.activeTarget, wind);
-    } else if (viewParam) {
-      quests.update(dt, elapsed, movement.player, {});
-      camRig.update(dt, movement.player, { lookDx: 0, lookDy: 0, wheelDelta: 0, dragging: true });
-      const postInteract = quests.findNearbyInteraction(movement.player, movement.isNearSkiff(12));
-      hud.update(
-        dt,
-        movement.player,
-        movement.skiff,
-        quests.state,
-        landmarkRig.relays,
-        postInteract,
-        camRig.state.yaw,
-        wind,
-        sky.getPreset().name
-      );
-      maps.update(movement.player, movement.skiff, landmarkRig.relays, movement.trail, quests.state.activeTarget, wind);
     } else {
-      const titleAngle = elapsed * 0.08;
-      camRig.camera.position.set(Math.cos(titleAngle) * 235, 76, Math.sin(titleAngle) * 235);
-      camRig.camera.lookAt(0, 26, 0);
+      quests.update(movement.player, wind, {});
     }
 
-    movement.applyMeshTransforms(avatar, skiffMesh, elapsed);
-    sky.update(dt, elapsed, movement.player);
-    ocean.update(dt, elapsed, sky.sunDir, sky.getPreset());
-    landmarkRig.update(dt, elapsed, quests.state.alignedRelays);
-    floraRig.update(dt, elapsed);
-    wildlife.update(dt, elapsed, movement.player);
+    const postInteract = viewParam
+      ? null
+      : quests.findNearbyInteraction(movement.player, movement.isNearSkiff(42));
 
-    postfx.render(scene, camRig.camera);
+    hud.update(
+      dt,
+      movement.player,
+      movement.skiff,
+      quests.state,
+      quests.relays,
+      postInteract,
+      wind,
+      TIME_PRESETS[timePresetIndex].name
+    );
+
+    maps.update(elapsed, movement.player, movement.skiff, quests.relays, movement.trail, quests.state);
+
+    renderer.render(dt, elapsed, {
+      player: movement.player,
+      skiff: movement.skiff,
+      relays: quests.relays,
+      activeRoute: quests.state.activeRoute,
+      activeTarget: quests.state.activeTarget,
+      timePresetIndex,
+      lookPan: inp.lookPan,
+      viewOverride: viewParam,
+    });
+
     input.clearTransient();
   }
 
