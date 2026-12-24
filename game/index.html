@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sundial Reach — Open World Windskiff Exploration</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Minimalist Cartographer HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- Top Compass Ribbon -->
+    <div id="compass-bar" class="compass-bar">
+      <div class="compass-track" id="compass-track"></div>
+      <div class="compass-caret"></div>
+      <div class="compass-region" id="region-banner">LANTERN HARBOR</div>
+    </div>
+
+    <!-- Top-Left Quest & Discovery Panel -->
+    <section id="quest-panel" class="glass-card quest-panel">
+      <div class="quest-kicker">SUNDIAL EXPEDITION</div>
+      <div class="quest-title" id="quest-title">Align the 5 Ancient Sun-Relays</div>
+      <div class="quest-progress-row">
+        <div class="relay-pips" id="relay-pips"></div>
+        <span class="quest-count" id="relay-count">0 / 5 Relays</span>
+      </div>
+      <div class="quest-target" id="quest-target">
+        <span class="target-dot"></span>
+        <span id="quest-target-text">Next: Saltglass Windmill Ridge · 280m</span>
+      </div>
+      <div class="quest-stats-row">
+        <span id="shard-stat">✦ 0 / 24 Shards</span>
+        <span id="cairn-stat">◈ 0 / 6 Cairns</span>
+      </div>
+    </section>
+
+    <!-- Top-Right Wind, Time & Mode Telemetry -->
+    <section id="telemetry-panel" class="glass-card telemetry-panel">
+      <div class="mode-badge" id="mode-badge">ON FOOT</div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">WIND</span>
+        <span class="wind-arrow" id="wind-arrow">➤</span>
+        <span class="telemetry-val" id="wind-speed">14 kt NE</span>
+      </div>
+      <div class="telemetry-row">
+        <span class="telemetry-label">SPEED</span>
+        <span class="telemetry-val" id="speed-val">0.0 m/s</span>
+      </div>
+      <div class="stamina-wrap">
+        <div class="stamina-label" id="stamina-label">GLIDER LIFT / BOOST</div>
+        <div class="stamina-bar"><div class="stamina-fill" id="stamina-fill"></div></div>
+      </div>
+    </section>
+
+    <!-- Center Interaction Prompt & Discovery Toast -->
+    <div id="interact-prompt" class="interact-prompt hidden">
+      <kbd id="interact-key">E</kbd>
+      <span id="interact-text">Board Windskiff</span>
+    </div>
+
+    <div id="discovery-toast" class="discovery-toast hidden">
+      <div class="toast-kicker" id="toast-kicker">LANDMARK DISCOVERED</div>
+      <div class="toast-title" id="toast-title">Saltglass Windmill Ridge</div>
+      <div class="toast-sub" id="toast-sub">Wind-Vane Relay added to Atlas</div>
+    </div>
+
+    <!-- Bottom-Left Compact Controls Strip -->
+    <div id="controls-strip" class="glass-card controls-strip">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>Shift</kbd> Sprint/Boost</span>
+      <span><kbd>Space</kbd> Jump / Glide</span>
+      <span><kbd>E</kbd> Interact / Skiff</span>
+      <span><kbd>V</kbd> Summon Skiff</span>
+      <span><kbd>M</kbd> World Atlas</span>
+      <span><kbd>T</kbd> Sun Time</span>
+    </div>
+
+    <!-- Bottom-Right Live Terrain Minimap -->
+    <div id="minimap-frame" class="minimap-frame">
+      <canvas id="minimap-canvas" width="212" height="212"></canvas>
+      <div class="minimap-north">N</div>
+      <div class="minimap-coords" id="minimap-coords">195W · 185S</div>
+    </div>
+  </div>
+
+  <!-- Interactive Full World Atlas Overlay (M Key) -->
+  <div id="atlas-overlay" class="atlas-overlay hidden">
+    <div class="atlas-shell">
+      <div class="atlas-header">
+        <div>
+          <div class="atlas-kicker">TOPOGRAPHIC SEA &amp; LAND CHART</div>
+          <h2 class="atlas-title">ATLAS OF THE SUNDIAL REACH</h2>
+        </div>
+        <div class="atlas-legend">
+          <span><i class="dot dot-player"></i> You</span>
+          <span><i class="dot dot-skiff"></i> Windskiff</span>
+          <span><i class="dot dot-relay"></i> Active Relay</span>
+          <span><i class="dot dot-done"></i> Aligned</span>
+          <span><i class="dot dot-pin"></i> Custom Route</span>
+        </div>
+        <button id="atlas-close-btn" class="atlas-close-btn">Close [M]</button>
+      </div>
+      <div class="atlas-body">
+        <canvas id="atlas-canvas" width="760" height="540"></canvas>
+        <aside class="atlas-sidebar">
+          <div class="sidebar-section">
+            <div class="sidebar-heading">LANDMARKS &amp; RELAYS</div>
+            <ul id="atlas-landmark-list" class="landmark-list"></ul>
+          </div>
+          <div class="sidebar-section">
+            <div class="sidebar-heading">ROUTE PLANNER</div>
+            <p class="sidebar-hint">Click anywhere on the chart to set a golden route waypoint. Your minimap &amp; compass will guide you across land or sea.</p>
+            <div id="atlas-route-info" class="route-info">Active route: Saltglass Windmill Ridge (280m)</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title / Start Overlay -->
+  <div id="title-overlay" class="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">OPEN-WORLD EXPLORATION · LAND · SEA · SKY</div>
+      <h1 class="title-heading">SUNDIAL REACH</h1>
+      <p class="title-tagline">
+        Cross sunlit limestone islands on foot, ride the shifting wind in your hover-sail Windskiff,
+        and ride canyon thermals by glider to align the 5 Ancient Sun-Relays.
+      </p>
+      <div class="title-features">
+        <div><strong>6 Biomes</strong><span>Harbor, Windmills, Canyon, Lighthouse, Pines, Spire</span></div>
+        <div><strong>3 Travel Modes</strong><span>On Foot, Windskiff Sail Craft &amp; Thermal Glider</span></div>
+        <div><strong>Live World Atlas</strong><span>Topographic Map, Custom Waypoints &amp; Sun-Shards</span></div>
+      </div>
+      <button id="start-btn" class="start-btn">SET SAIL INTO THE REACH</button>
+      <div class="title-controls">WASD Move · Mouse Orbit · Space Jump/Glide · E Board Skiff / Align Relay · M World Atlas</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
