@@ -3,14 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sundial Reach — Painterly Open-World Windskiff &amp; Glider Exploration</title>
+  <title>Sundial Reach — Real-Time 3D Open-World Archipelago, Windskiff &amp; Glider</title>
   <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.min.js"
+      }
+    }
+  </script>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
 
   <!-- Luxury Obsidian & Gilded Brass Cartographer HUD -->
   <div id="hud" class="hud hidden">
+    <!-- 3D-Projected Diegetic World Landmark Pins -->
+    <div id="world-pins" class="world-pins"></div>
+
     <!-- Top Expedition Telemetry Bar -->
     <header class="top-bar">
       <div class="brand-title">SUNDIAL REACH</div>
@@ -18,29 +28,29 @@
         <div class="metric"><span class="m-label">SUN-RELAYS</span><strong id="m-relays">0 of 5</strong></div>
         <div class="metric"><span class="m-label">SUN-SHARDS</span><strong id="m-shards">0 / 24</strong></div>
         <div class="metric"><span class="m-label">CAIRNS</span><strong id="m-cairns">1 / 6</strong></div>
-        <div class="metric"><span class="m-label">TRADE WIND</span><strong id="m-wind">14 kt NE</strong></div>
+        <div class="metric"><span class="m-label">TRADE WIND</span><strong id="m-wind">15 kt NE</strong></div>
         <div class="metric"><span class="m-label">TRAVEL MODE</span><strong id="m-mode">ON FOOT · 0 m/s</strong></div>
       </div>
     </header>
 
-    <!-- Top-Center Narrative & Active Objective Banner -->
+    <!-- Top-Left Narrative & Active Objective Banner (leaves central 3D skyline 100% clear) -->
     <div id="objective-banner" class="objective-banner">
       <div class="obj-headline" id="obj-headline">FIVE ANCIENT SUN-RELAYS AWAKEN THE GREAT SUNDIAL SPIRE</div>
-      <div class="obj-sub" id="obj-sub">next: Saltglass Windmills · 285m · compare footpaths, skiff channels &amp; canyon thermals</div>
-      <div class="obj-task" id="obj-task">task: cross the archipelago on foot, Windskiff, or Wind-Glider to align all 5 relays</div>
+      <div class="obj-sub" id="obj-sub">next: Saltglass Windmills · 285m · compare causeways, skiff channels &amp; canyon thermals</div>
+      <div class="obj-task" id="obj-task">task: traverse the 3D archipelago on foot, Windskiff, or Gull-Wing Glider to align all 5 relays</div>
     </div>
 
-    <!-- Center Achievement / Discovery Banner (Transient) -->
+    <!-- Transient Discovery / Relay Alignment Banner -->
     <div id="discovery-toast" class="discovery-toast hidden">
       <div class="toast-headline" id="toast-headline">✦ SUN-RELAY ALIGNED</div>
-      <div class="toast-detail" id="toast-detail">AMBER CANYON VIADUCT · 3 OF 5 LINKED TO THE SPIRE</div>
+      <div class="toast-detail" id="toast-detail">AMBER GORGE VIADUCT · 3 OF 5 LINKED TO THE CITADEL</div>
     </div>
 
     <!-- Right-Side Tactical 3-Route Planner & Cartographer Log -->
     <aside class="right-dock">
       <section class="hud-panel route-panel">
         <div class="panel-title" id="route-panel-title">ROUTES TO SALTGLASS MILLS</div>
-        <div class="panel-sub" id="route-panel-sub">choose traversal route · keys [1] [2] [3]</div>
+        <div class="panel-sub" id="route-panel-sub">choose 3D route · keys [1] [2] [3]</div>
         <div id="route-options" class="route-options"></div>
       </section>
 
@@ -56,48 +66,48 @@
       <span id="interact-text">Board Windskiff</span>
     </div>
 
-    <!-- Bottom-Left Live Illustrated Archipelago Mini-Chart -->
+    <!-- Bottom-Left Live Shaded-Relief Archipelago Mini-Chart -->
     <section class="minichart-card" id="minichart-card">
       <div class="minichart-head">
-        <span>ATLAS OF SUNDIAL REACH</span>
+        <span>3D RELIEF ATLAS</span>
         <strong id="minichart-progress">0/5 lit</strong>
       </div>
-      <canvas id="minimap-canvas" width="248" height="140"></canvas>
+      <canvas id="minimap-canvas" width="248" height="142"></canvas>
     </section>
 
     <!-- Bottom Controls & World Scope Footer -->
     <footer class="bottom-bar">
       <div class="controls-text">
-        WASD move · SHIFT boost · SPACE jump / glide · E skiff / align relay · 1 2 3 select route · V summon skiff · M world chart · T sun time
+        WASD move · Drag/Mouse look · SHIFT sprint/boost · SPACE jump/glide · E skiff/align · 1 2 3 route · V summon skiff · M atlas · T sun time
       </div>
       <div class="scope-text">
-        7 isles · 5 sun-relays · 24 sun-shards · 6 cairns · 15 land, sea &amp; sky routes
+        7 3D biomes · 5 sun-relays · 24 sun-shards · 6 cairns · land, sea &amp; sky
       </div>
     </footer>
   </div>
 
-  <!-- Full-Screen Interactive Illustrated World Atlas Modal (M Key) -->
+  <!-- Full-Screen Interactive Topographic Relief World Atlas Modal (M Key) -->
   <div id="atlas-overlay" class="atlas-overlay hidden">
     <div class="atlas-modal">
       <div class="atlas-modal-head">
         <div>
-          <h2 class="atlas-modal-title">THE ILLUSTRATED ATLAS OF SUNDIAL REACH</h2>
-          <p class="atlas-modal-sub">every island offers three paths — stone causeway, coral skiff channel, or rising canyon thermal</p>
+          <h2 class="atlas-modal-title">TOPOGRAPHIC ATLAS OF SUNDIAL REACH</h2>
+          <p class="atlas-modal-sub">every district offers three real-time 3D approaches — paved causeway, coral skiff channel, or canyon thermal</p>
         </div>
         <button id="atlas-close-btn" class="atlas-close-btn">Close Chart [M]</button>
       </div>
       <div class="atlas-canvas-wrap">
-        <canvas id="atlas-canvas" width="1040" height="585"></canvas>
+        <canvas id="atlas-canvas" width="1020" height="560"></canvas>
       </div>
       <div class="atlas-modal-foot">
         <div class="atlas-legend">
-          <span><i class="dot dot-you"></i> Cartographer</span>
+          <span><i class="dot dot-you"></i> Explorer</span>
           <span><i class="dot dot-skiff"></i> Windskiff</span>
           <span><i class="dot dot-aligned"></i> Aligned Relay</span>
           <span><i class="dot dot-relay"></i> Unaligned Relay</span>
-          <span><i class="dot dot-route"></i> Active Plotted Route</span>
+          <span><i class="dot dot-route"></i> Active 3D Route</span>
         </div>
-        <div id="atlas-route-status" class="atlas-route-status">M close chart · click any landmark or sea lane to plot your expedition route</div>
+        <div id="atlas-route-status" class="atlas-route-status">M close chart · click any landmark district to plot its land, sea &amp; sky routes</div>
       </div>
     </div>
   </div>
@@ -105,19 +115,19 @@
   <!-- Title / Start Overlay -->
   <div id="title-overlay" class="title-overlay">
     <div class="title-card">
-      <div class="title-eyebrow">PAINTERLY OPEN-WORLD EXPEDITION · LAND · SEA · SKY</div>
+      <div class="title-eyebrow">REAL-TIME 3D OPEN-WORLD EXPEDITION · LAND · SEA · SKY</div>
       <h1 class="title-heading">SUNDIAL REACH</h1>
       <p class="title-tagline">
-        Explore a hand-painted sunlit archipelago on foot, carve across coral lagoons in your trimaran
-        Windskiff, and soar over Roman canyon viaducts by Wind-Glider to align the 5 Ancient Sun-Relays.
+        Traverse a sunlit 3D Mediterranean archipelago on foot, carve across caustic coral shoals aboard your
+        trimaran Windskiff, and ride canyon thermals on your Gull-Wing Glider to align the 5 Ancient Sun-Relays.
       </p>
       <div class="title-features">
-        <div><strong>7 Painted Isles</strong><span>Harbor, Spire, Windmills, Observatory, Viaduct, Lighthouse, Sanctum</span></div>
-        <div><strong>3 Traversal Modes</strong><span>On Foot, Sun-Emblem Windskiff &amp; Gull-Wing Thermal Glider</span></div>
-        <div><strong>Tactical Route Chart</strong><span>Compare 15 Land, Sea &amp; Thermal Sky Routes on the Live Atlas</span></div>
+        <div><strong>7 Sculpted 3D Biomes</strong><span>Harbor Town, Citadel, Windmills, Alpine Dome, Roman Viaduct, Lighthouse, Sanctum</span></div>
+        <div><strong>3 Seamless Vehicles</strong><span>On Foot, Sun-Compass Trimaran Windskiff &amp; Gull-Wing Thermal Glider</span></div>
+        <div><strong>Live 3D Route Planner</strong><span>Compare 15 Land, Sea &amp; Sky Paths with In-World Guiding Wind Motes</span></div>
       </div>
       <button id="start-btn" class="start-btn">EMBARK INTO SUNDIAL REACH</button>
-      <div class="title-controls">WASD Move · Space Jump/Glide · E Board Skiff / Align Relay · 1-2-3 Switch Route · M World Atlas</div>
+      <div class="title-controls">WASD Move · Mouse Orbit · Space Jump/Glide · E Board Skiff / Align Relay · 1-2-3 Route · M World Atlas</div>
     </div>
   </div>
 

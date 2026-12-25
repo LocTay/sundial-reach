@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/LocTay/sundial-reach/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/LocTay/sundial-reach/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
-**Sundial Reach** is an original painterly open-world exploration game playable offline in desktop Chrome with keyboard and mouse. Cross seven hand-painted sunlit archipelago isles on foot, pilot your trimaran Sun-Compass Windskiff across turquoise coral shoals, soar over the seven-arch Roman Amber Canyon Viaduct on a Gull-Wing Wind-Glider, compare 15 land, sea, and thermal sky routes on the live Illustrated World Atlas, and align all 5 Ancient Sun-Relays to awaken the Great Sundial Spire.
+**Sundial Reach** is an original real-time 3D WebGL / Three.js open-world exploration game playable offline in desktop Chrome with keyboard and mouse. Traverse seven sculpted multi-biome archipelago districts on foot, pilot your trimaran Sun-Compass Windskiff across caustic turquoise coral shoals, ride rising canyon thermals on a wooden-ribbed Gull-Wing Glider through the seven-arch Roman Amber Gorge Viaduct, compare 15 land, sea, and sky routes with live 3D guiding wind-motes and a hillshaded 3D Topographic World Atlas, and align all 5 Ancient Sun-Relays to awaken the Great Sundial Citadel.
 
 ## Run it
 

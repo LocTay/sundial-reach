@@ -1,0 +1,233 @@
+// Luxury Obsidian & Gilded Brass Cartographer HUD + 3D-Projected Diegetic World Landmark Distance Pins.
+
+import * as THREE from 'three';
+import { LANDMARK_DISTRICTS } from './world-config.js';
+
+export function createCartographerHud(camera, onPickRoute) {
+  const hudEl = document.getElementById('hud');
+  const pinsContainer = document.getElementById('world-pins');
+  const mRelays = document.getElementById('m-relays');
+  const mShards = document.getElementById('m-shards');
+  const mCairns = document.getElementById('m-cairns');
+  const mWind = document.getElementById('m-wind');
+  const mMode = document.getElementById('m-mode');
+
+  const objHeadline = document.getElementById('obj-headline');
+  const objSub = document.getElementById('obj-sub');
+  const objTask = document.getElementById('obj-task');
+
+  const toastEl = document.getElementById('discovery-toast');
+  const toastHeadline = document.getElementById('toast-headline');
+  const toastDetail = document.getElementById('toast-detail');
+
+  const routePanelTitle = document.getElementById('route-panel-title');
+  const routeOptionsEl = document.getElementById('route-options');
+  const logEntriesEl = document.getElementById('log-entries');
+
+  const interactEl = document.getElementById('interact-prompt');
+  const interactKey = document.getElementById('interact-key');
+  const interactText = document.getElementById('interact-text');
+  const minichartProg = document.getElementById('minichart-progress');
+
+  // Pre-build 3D diegetic landmark pin DOM elements
+  const pinEls = LANDMARK_DISTRICTS.map((lm) => {
+    const el = document.createElement('div');
+    el.className = 'world-pin';
+    const badge = document.createElement('div');
+    badge.className = 'world-pin-badge';
+    const stem = document.createElement('div');
+    stem.className = 'world-pin-stem';
+    el.appendChild(badge);
+    el.appendChild(stem);
+    if (pinsContainer) pinsContainer.appendChild(el);
+    return { lm, el, badge };
+  });
+
+  const projVec = new THREE.Vector3();
+  let lastRouteSig = '';
+  let lastLogSig = '';
+
+  function setVisible(vis) {
+    if (hudEl) hudEl.classList.toggle('hidden', !vis);
+  }
+
+  function updateHud(state) {
+    const {
+      stats,
+      wind,
+      timePresetName,
+      player,
+      targetDistrict,
+      routes,
+      activeRouteIndex,
+      logEntries,
+      toast,
+      contextPrompt,
+      relays,
+      atlasOpen,
+    } = state;
+
+    if (mRelays) mRelays.textContent = `${stats.relaysAligned} of ${stats.relaysTotal}`;
+    if (mShards) mShards.textContent = `${stats.shardsCollected} / ${stats.shardsTotal}`;
+    if (mCairns) mCairns.textContent = `${stats.cairnsDiscovered} / ${stats.cairnsTotal}`;
+    if (mWind) mWind.textContent = `${wind.knots} kt ${wind.cardinal} · ${timePresetName}`;
+    if (minichartProg) minichartProg.textContent = `${stats.relaysAligned}/${stats.relaysTotal} lit`;
+
+    const modeLabel =
+      player.mode === 'skiff'
+        ? 'WINDSKIFF'
+        : player.mode === 'gliding' || player.mode === 'glider'
+          ? player.inThermal
+            ? 'GLIDER · UPDRAFT'
+            : 'GULL-GLIDER'
+          : 'ON FOOT';
+    if (mMode) mMode.textContent = `${modeLabel} · ${Math.round(player.speed)} m/s`;
+
+    // Objective card
+    if (targetDistrict) {
+      const distToTarget = Math.round(
+        Math.hypot(targetDistrict.x - player.x, targetDistrict.z - player.z)
+      );
+      if (stats.relaysAligned >= stats.relaysTotal) {
+        objHeadline.textContent = 'ALL FIVE SOLAR CONDUITS CONVERGE ON THE SUNDIAL CITADEL';
+        objSub.textContent = `Great Sundial Citadel awakened · ${stats.shardsCollected}/24 Sun-Shards recovered`;
+        objTask.textContent = 'task: soar freely across all 7 biomes or hunt the remaining Sun-Shards';
+      } else {
+        objHeadline.textContent = 'FIVE ANCIENT SUN-RELAYS AWAKEN THE GREAT SUNDIAL SPIRE';
+        objSub.textContent = `next: ${targetDistrict.name} · ${distToTarget}m · ${targetDistrict.biome}`;
+        objTask.textContent =
+          'task: compare [1] Causeway, [2] Skiff Channel & [3] Thermal Sky-Lane to align all 5 relays';
+      }
+      if (routePanelTitle) {
+        routePanelTitle.textContent = `ROUTES TO ${targetDistrict.shortName.toUpperCase()}`;
+      }
+    }
+
+    // Toast
+    if (toastEl) {
+      toastEl.classList.toggle('hidden', !toast.visible);
+      if (toast.visible) {
+        toastHeadline.textContent = toast.headline;
+        toastDetail.textContent = toast.detail;
+      }
+    }
+
+    // Tactical 3-Route Cards (only re-render DOM when values change)
+    const routeSig = `${activeRouteIndex}:` + routes.map((r) => `${r.name}-${r.distance}`).join('|');
+    if (routeOptionsEl && routeSig !== lastRouteSig) {
+      lastRouteSig = routeSig;
+      routeOptionsEl.innerHTML = '';
+      routes.forEach((rt, idx) => {
+        const row = document.createElement('div');
+        row.className = `route-row${idx === activeRouteIndex ? ' active' : ''}`;
+        row.innerHTML = `
+          <div class="route-num" style="color:${rt.cssColor}">${rt.keyNum}</div>
+          <div>
+            <div class="route-main">
+              <span>${rt.name}</span>
+              <span>${rt.distance}m · ~${rt.etaSec}s</span>
+            </div>
+            <div class="route-meta">
+              <span>${rt.risk}</span>
+              <span class="route-bonus">${rt.bonus}</span>
+            </div>
+          </div>
+        `;
+        row.addEventListener('click', () => onPickRoute && onPickRoute(idx));
+        routeOptionsEl.appendChild(row);
+      });
+    }
+
+    // Cartographer Log
+    const logSig = logEntries.map((l) => `${l.title}:${l.tag}`).join('|');
+    if (logEntriesEl && logSig !== lastLogSig) {
+      lastLogSig = logSig;
+      logEntriesEl.innerHTML = logEntries
+        .map(
+          (l) => `
+        <div class="log-row">
+          <div>
+            <strong>${l.title}</strong>
+            <small>${l.sub}</small>
+          </div>
+          <span class="log-tag">${l.tag}</span>
+        </div>`
+        )
+        .join('');
+    }
+
+    // Context Interaction Pill
+    if (interactEl) {
+      if (contextPrompt && !atlasOpen) {
+        interactEl.classList.remove('hidden');
+        interactKey.textContent = contextPrompt.key;
+        interactText.textContent = contextPrompt.text;
+      } else {
+        interactEl.classList.add('hidden');
+      }
+    }
+
+    // Project 3D In-World Diegetic Landmark Pins onto screen (zero HUD panel overlap!)
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    for (const item of pinEls) {
+      if (atlasOpen) {
+        item.el.style.opacity = '0';
+        continue;
+      }
+      const { lm, el, badge } = item;
+      const dist = Math.round(Math.hypot(lm.x - player.x, lm.z - player.z));
+      if (dist < 28 || dist > 680) {
+        el.style.opacity = '0';
+        continue;
+      }
+
+      const pinHeight =
+        lm.id === 'sundial-spire'
+          ? lm.peak + 55
+          : lm.id === 'amber-viaduct'
+            ? 49
+            : lm.id === 'cedarwatch-lighthouse'
+              ? lm.peak + 33
+              : lm.peak + 24;
+
+      projVec.set(lm.x, pinHeight, lm.z).project(camera);
+      if (projVec.z > 1.0 || projVec.z < -1.0) {
+        el.style.opacity = '0';
+        continue;
+      }
+
+      const sx = (projVec.x * 0.5 + 0.5) * vw;
+      const sy = (-projVec.y * 0.5 + 0.5) * vh;
+
+      // Safe-zone check so 3D world pins NEVER collide with Top Bar, Top-Left Banner, Right Dock, or Bottom-Left Minimap!
+      const inTopBar = sy < 66;
+      const inBottomBar = sy > vh - 46;
+      const inLeftBanner = sx < 435 && sy < (toast.visible ? 195 : 142);
+      const inRightDock = sx > vw - 335 && sy < 450;
+      const inMinimap = sx < 310 && sy > vh - 220;
+      const outOfHorizontal = sx < 80 || sx > vw - 80;
+
+      if (inTopBar || inBottomBar || inLeftBanner || inRightDock || inMinimap || outOfHorizontal) {
+        el.style.opacity = '0';
+        continue;
+      }
+
+      const relay = relays.find((r) => r.id === lm.id);
+      const isTarget = targetDistrict && targetDistrict.id === lm.id;
+      el.classList.toggle('aligned', Boolean(relay && relay.aligned));
+      el.classList.toggle('target', Boolean(isTarget));
+
+      const prefix = relay ? (relay.aligned ? '✓ ' : '✦ ') : '◈ ';
+      badge.textContent = `${prefix}${lm.shortName.toUpperCase()} · ${dist}m`;
+      el.style.left = `${sx.toFixed(1)}px`;
+      el.style.top = `${sy.toFixed(1)}px`;
+      el.style.opacity = '0.94';
+    }
+  }
+
+  return {
+    setVisible,
+    updateHud,
+  };
+}

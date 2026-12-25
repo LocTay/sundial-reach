@@ -1,0 +1,1145 @@
+// Handcrafted 3D architectural monuments for all 7 districts, 5 interactive Solar Relays + Citadel beams, and 6 Lookout Cairns.
+
+import * as THREE from 'three';
+import { sampleContinentalHeight } from './terrain-erosion.js';
+import { LANDMARK_DISTRICTS } from './world-config.js';
+
+function enableShadows(root) {
+  root.traverse((obj) => {
+    if (obj.isMesh) {
+      if (!obj.userData.noShadow) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    }
+  });
+}
+
+export function buildAllMonumentDistricts(scene, pbr) {
+  const worldGroup = new THREE.Group();
+  worldGroup.name = 'MonumentDistricts3D';
+
+  // Shared bump-mapped PBR architectural materials
+  const matStone = new THREE.MeshStandardMaterial({
+    color: 0xe6d6bc,
+    map: pbr.masonry.map,
+    bumpMap: pbr.masonry.bumpMap,
+    bumpScale: 0.85,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+
+  const matWarmPlaster = new THREE.MeshStandardMaterial({
+    color: 0xf7ebd4,
+    bumpMap: pbr.masonry.bumpMap,
+    bumpScale: 0.28,
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+
+  const matRedSandstone = new THREE.MeshStandardMaterial({
+    color: 0xd98a63,
+    map: pbr.masonry.map,
+    bumpMap: pbr.masonry.bumpMap,
+    bumpScale: 0.95,
+    roughness: 0.76,
+    metalness: 0.05,
+  });
+
+  const matMarble = new THREE.MeshStandardMaterial({
+    color: 0xf6f3ea,
+    map: pbr.masonry.map,
+    bumpMap: pbr.masonry.bumpMap,
+    bumpScale: 0.35,
+    roughness: 0.48,
+    metalness: 0.08,
+    envMap: pbr.envMap,
+    envMapIntensity: 0.45,
+  });
+
+  const matTerracotta = new THREE.MeshStandardMaterial({
+    color: 0xd86544,
+    map: pbr.roof.map,
+    bumpMap: pbr.roof.bumpMap,
+    bumpScale: 1.05,
+    roughness: 0.66,
+    metalness: 0.05,
+  });
+
+  const matTimber = new THREE.MeshStandardMaterial({
+    color: 0x7c5130,
+    map: pbr.timber.map,
+    bumpMap: pbr.timber.bumpMap,
+    bumpScale: 0.75,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+
+  const matCopper = new THREE.MeshStandardMaterial({
+    color: 0x4ca68d,
+    roughness: 0.36,
+    metalness: 0.72,
+    envMap: pbr.envMap,
+    envMapIntensity: 0.95,
+  });
+
+  const matGold = new THREE.MeshStandardMaterial({
+    color: 0xf4be52,
+    roughness: 0.24,
+    metalness: 0.86,
+    envMap: pbr.envMap,
+    envMapIntensity: 1.25,
+  });
+
+  const matCrimson = new THREE.MeshStandardMaterial({
+    color: 0xc93b2e,
+    roughness: 0.62,
+    metalness: 0.06,
+  });
+
+  const matSailCloth = new THREE.MeshStandardMaterial({
+    color: 0xfbf2dc,
+    map: pbr.sail.map,
+    bumpMap: pbr.sail.bumpMap,
+    bumpScale: 0.3,
+    roughness: 0.74,
+    side: THREE.DoubleSide,
+  });
+
+  const matWindowGlow = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+  const matFireGlow = new THREE.MeshBasicMaterial({ color: 0xffaa3b });
+  const matCyanCrystal = new THREE.MeshBasicMaterial({ color: 0x66f7e2 });
+
+  const animated = {
+    armillaryRings: [],
+    windmillRotors: [],
+    lighthouseHead: null,
+    citadelBeam: null,
+    observatoryDome: null,
+    sanctumPrism: null,
+    relayNodes: [],
+    cairnNodes: [],
+    lanternGarlands: [],
+  };
+
+  // Helper: Mediterranean Half-Timbered Harbor Villa
+  function createHarborVilla(w, h, d, roofOverhang = 0.7, accentColor = 0xc93b2e) {
+    const villa = new THREE.Group();
+    const groundH = h * 0.46;
+    const upperH = h * 0.54;
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, groundH, d), matStone);
+    base.position.y = groundH * 0.5;
+    villa.add(base);
+
+    // Overhanging upper plaster story with timber framing
+    const uw = w + 0.55;
+    const ud = d + 0.55;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(uw, upperH, ud), matWarmPlaster);
+    upper.position.y = groundH + upperH * 0.5;
+    villa.add(upper);
+
+    // Corner timber beams + horizontal belt beam
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(uw + 0.14, 0.28, ud + 0.14), matTimber);
+    belt.position.y = groundH + 0.05;
+    villa.add(belt);
+
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, upperH, 0.28), matTimber);
+        post.position.set(sx * (uw * 0.5 - 0.1), groundH + upperH * 0.5, sz * (ud * 0.5 - 0.1));
+        villa.add(post);
+      }
+    }
+
+    // Glowing amber windows on front & back
+    const winCols = Math.max(2, Math.round(w / 2.6));
+    for (let c = 0; c < winCols; c++) {
+      const wx = -uw * 0.32 + (winCols > 1 ? (c / (winCols - 1)) * (uw * 0.64) : 0);
+      for (const sz of [-1, 1]) {
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.15), matWindowGlow);
+        win.userData.noShadow = true;
+        win.position.set(wx, groundH + upperH * 0.52, sz * (ud * 0.5 + 0.03));
+        if (sz < 0) win.rotation.y = Math.PI;
+        villa.add(win);
+      }
+    }
+
+    // Pitched 4-sided terracotta hip/pyramid roof + chimney
+    const roofH = Math.min(w, d) * 0.44 + 1.1;
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.hypot(uw + roofOverhang, ud + roofOverhang) * 0.52, roofH, 4),
+      matTerracotta
+    );
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set((uw + roofOverhang) / Math.max(uw, ud), 1, (ud + roofOverhang) / Math.max(uw, ud));
+    roof.position.y = h + roofH * 0.48;
+    villa.add(roof);
+
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.75, roofH * 0.85, 0.75), matStone);
+    chimney.position.set(w * 0.24, h + roofH * 0.55, -d * 0.18);
+    villa.add(chimney);
+
+    // Colorful shutters / awning over ground arched doorway
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, groundH * 0.68, 0.22), matTimber);
+    door.position.set(0, groundH * 0.34, d * 0.5 + 0.04);
+    villa.add(door);
+
+    const awningMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.7 });
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 1.25), awningMat);
+    awning.position.set(0, groundH * 0.76, d * 0.5 + 0.55);
+    awning.rotation.x = 0.26;
+    villa.add(awning);
+
+    return villa;
+  }
+
+  // Helper: Colorful Striped Market Stall
+  function createMarketStall(stripeHex) {
+    const stall = new THREE.Group();
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.05, 1.7), matTimber);
+    counter.position.y = 0.52;
+    stall.add(counter);
+
+    for (const sx of [-1.5, 1.5]) {
+      for (const sz of [-0.7, 0.7]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.7, 6), matTimber);
+        pole.position.set(sx, 1.35, sz);
+        stall.add(pole);
+      }
+    }
+
+    const canopy = new THREE.Group();
+    canopy.position.y = 2.72;
+    canopy.rotation.x = 0.18;
+    const stripeMat = new THREE.MeshStandardMaterial({ color: stripeHex, roughness: 0.68 });
+    for (let i = 0; i < 5; i++) {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.74, 0.12, 2.35),
+        i % 2 === 0 ? stripeMat : matWarmPlaster
+      );
+      strip.position.x = -1.48 + i * 0.74;
+      canopy.add(strip);
+    }
+    stall.add(canopy);
+
+    // Spice bowls & crates
+    for (let b = -1; b <= 1; b++) {
+      const basket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.26, 0.35, 8),
+        b === 0 ? matGold : stripeMat
+      );
+      basket.position.set(b * 0.95, 1.22, 0.1);
+      stall.add(basket);
+    }
+    return stall;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. GREAT SUNDIAL CITADEL (0, -15) — Central Golden Acropolis & Armillary Spire
+  // ---------------------------------------------------------------------------
+  {
+    const cx = 0;
+    const cz = -15;
+    const cy = sampleContinentalHeight(cx, cz);
+    const citadel = new THREE.Group();
+    citadel.position.set(cx, cy - 0.5, cz);
+
+    // 3-tier octagonal acropolis plinth
+    const tiers = [
+      { r: 24.5, h: 3.4, y: 1.7, mat: matStone },
+      { r: 19.0, h: 3.0, y: 4.9, mat: matMarble },
+      { r: 13.5, h: 2.8, y: 7.8, mat: matStone },
+    ];
+    for (const t of tiers) {
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(t.r * 0.96, t.r, t.h, 8), t.mat);
+      plinth.position.y = t.y;
+      citadel.add(plinth);
+
+      const trim = new THREE.Mesh(new THREE.CylinderGeometry(t.r * 0.98, t.r * 0.98, 0.36, 8), matGold);
+      trim.position.y = t.y + t.h * 0.5;
+      citadel.add(trim);
+    }
+
+    // Grand southern ceremonial staircase + burning bronze braziers
+    for (let s = 0; s < 10; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.95, 2.2), matMarble);
+      step.position.set(0, 0.5 + s * 0.88, 24.5 - s * 1.15);
+      citadel.add(step);
+    }
+    for (const sx of [-5.2, 5.2]) {
+      for (const [sy, sz] of [[3.5, 21.5], [9.4, 13.5]]) {
+        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.8, 8), matStone);
+        pedestal.position.set(sx, sy + 0.9, sz);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.45, 0.65, 10), matGold);
+        bowl.position.set(sx, sy + 2.0, sz);
+        const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 1), matFireGlow);
+        flame.userData.noShadow = true;
+        flame.position.set(sx, sy + 2.55, sz);
+        citadel.add(pedestal, bowl, flame);
+      }
+    }
+
+    // Outer ring of 12 classical fluted marble columns & 4 corner domed pavilions
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      if (Math.abs(Math.sin(ang) - 1) < 0.08 && Math.abs(Math.cos(ang)) < 0.25) continue; // leave south stairs clear
+      const px = Math.cos(ang) * 16.4;
+      const pz = Math.sin(ang) * 16.4;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.74, 7.6, 10), matMarble);
+      col.position.set(px, 6.4 + 3.8, pz);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.55, 1.75), matGold);
+      cap.position.set(px, 6.4 + 7.75, pz);
+      citadel.add(col, cap);
+    }
+
+    for (let k = 0; k < 4; k++) {
+      const ang = Math.PI * 0.25 + k * (Math.PI * 0.5);
+      const px = Math.cos(ang) * 17.5;
+      const pz = Math.sin(ang) * 17.5;
+      const pav = new THREE.Group();
+      pav.position.set(px, 6.4, pz);
+      for (const ox of [-1.5, 1.5]) {
+        for (const oz of [-1.5, 1.5]) {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 4.8, 8), matStone);
+          p.position.set(ox, 2.4, oz);
+          pav.add(p);
+        }
+      }
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(2.55, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), matTerracotta);
+      dome.position.y = 4.8;
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.3, 6), matGold);
+      finial.position.y = 7.65;
+      pav.add(dome, finial);
+      citadel.add(pav);
+    }
+
+    // Soaring central Sundial Gnomon Spire + 4 flying buttresses + golden ribs
+    const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 5.8, 9.5, 8), matMarble);
+    spireBase.position.y = 13.8;
+    citadel.add(spireBase);
+
+    const spireShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 4.1, 29.0, 8), matMarble);
+    spireShaft.position.y = 32.5;
+    citadel.add(spireShaft);
+
+    for (let b = 0; b < 4; b++) {
+      const ang = (b * Math.PI) / 2;
+      const buttress = new THREE.Mesh(new THREE.BoxGeometry(1.25, 14.5, 5.5), matStone);
+      buttress.position.set(Math.cos(ang) * 6.4, 15.2, Math.sin(ang) * 6.4);
+      buttress.rotation.y = -ang + Math.PI * 0.5;
+      buttress.rotation.x = 0.36;
+      citadel.add(buttress);
+
+      const goldRib = new THREE.Mesh(new THREE.BoxGeometry(0.38, 28.5, 0.85), matGold);
+      goldRib.position.set(Math.cos(ang) * 2.55, 32.2, Math.sin(ang) * 2.55);
+      goldRib.rotation.y = -ang + Math.PI * 0.5;
+      citadel.add(goldRib);
+    }
+
+    const spireTip = new THREE.Mesh(new THREE.ConeGeometry(1.85, 6.5, 8), matGold);
+    spireTip.position.y = 50.0;
+    citadel.add(spireTip);
+
+    // 3 Giant Rotating Gilded Armillary Rings + Sun Core
+    const armillaryPivot = new THREE.Vector3(0, 42.5, 0);
+    const sunCore = new THREE.Mesh(
+      new THREE.OctahedronGeometry(2.3, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffe89c })
+    );
+    sunCore.userData.noShadow = true;
+    sunCore.position.copy(armillaryPivot);
+    citadel.add(sunCore);
+
+    const ringRadii = [10.8, 8.3, 5.9];
+    ringRadii.forEach((rad, idx) => {
+      const ringGroup = new THREE.Group();
+      ringGroup.position.copy(armillaryPivot);
+      const torus = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.38 - idx * 0.05, 10, 44), matGold);
+      ringGroup.add(torus);
+      for (let n = 0; n < 4; n++) {
+        const na = (n * Math.PI) / 2;
+        const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), matFireGlow);
+        jewel.userData.noShadow = true;
+        jewel.position.set(Math.cos(na) * rad, Math.sin(na) * rad, 0);
+        ringGroup.add(jewel);
+      }
+      citadel.add(ringGroup);
+      animated.armillaryRings.push(ringGroup);
+    });
+
+    // Vertical Golden Citadel Awakening Beam
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffe38e,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const citadelBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 2.2, 130, 12, 1, true), beamMat);
+    citadelBeam.userData.noShadow = true;
+    citadelBeam.position.set(0, 106, 0);
+    citadel.add(citadelBeam);
+    animated.citadelBeam = citadelBeam;
+
+    worldGroup.add(citadel);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. LANTERN HARBOR MARKET (-215, 195) & COASTAL WINDSKIFF QUAY (-168, 148)
+  // ---------------------------------------------------------------------------
+  {
+    const hx = -215;
+    const hz = 195;
+    const hy = sampleContinentalHeight(hx, hz);
+    const harbor = new THREE.Group();
+    harbor.position.set(hx, hy - 0.3, hz);
+
+    // Circular cobblestone market plaza + fountain obelisk
+    const plaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(20.5, 21.8, 1.2, 24),
+      new THREE.MeshStandardMaterial({
+        color: 0xd9ccb4,
+        map: pbr.cobble.map,
+        bumpMap: pbr.cobble.bumpMap,
+        bumpScale: 0.9,
+        roughness: 0.8,
+      })
+    );
+    plaza.position.y = 0.4;
+    harbor.add(plaza);
+
+    // Central Cartographer Compass Fountain
+    const fBase = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 1.1, 12), matStone);
+    fBase.position.y = 1.3;
+    const fWater = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.9, 2.9, 0.3, 12),
+      new THREE.MeshBasicMaterial({ color: 0x3ad8c8 })
+    );
+    fWater.userData.noShadow = true;
+    fWater.position.y = 1.78;
+    const fSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, 4.4, 8), matMarble);
+    fSpire.position.y = 3.6;
+    const fAstrolabe = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 8, 20), matGold);
+    fAstrolabe.position.y = 6.2;
+    harbor.add(fBase, fWater, fSpire, fAstrolabe);
+
+    // 6 Multi-story Mediterranean harbor villas curving around the western & southern town rim
+    // (Leaves the NE vista from (-186, 168) toward the Quay & Great Sundial Citadel completely open & framed!)
+    const villaSpecs = [
+      { x: -15.5, z: 7.5, w: 7.6, h: 8.6, d: 6.2, rot: 1.18, acc: 0xc93b2e },
+      { x: -16.8, z: -4.8, w: 6.8, h: 9.8, d: 6.0, rot: 1.72, acc: 0x2c6eb8 },
+      { x: -9.5, z: -14.8, w: 8.2, h: 7.8, d: 5.8, rot: 2.52, acc: 0xd98a2b },
+      { x: -6.8, z: 15.2, w: 7.4, h: 8.2, d: 5.8, rot: 0.42, acc: 0x2f8f6d },
+      { x: 6.5, z: 16.0, w: 6.6, h: 7.5, d: 5.5, rot: -0.24, acc: 0xc93b2e },
+      { x: 15.4, z: 8.8, w: 6.2, h: 8.8, d: 5.6, rot: -0.88, acc: 0xd98a2b },
+    ];
+    for (const vs of villaSpecs) {
+      const v = createHarborVilla(vs.w, vs.h, vs.d, 0.75, vs.acc);
+      const localGround = sampleContinentalHeight(hx + vs.x, hz + vs.z) - hy;
+      v.position.set(vs.x, Math.max(-1.2, localGround), vs.z);
+      v.rotation.y = vs.rot;
+      harbor.add(v);
+    }
+
+    // Guild Belltower rising behind the western villas for classic coastal town skyline
+    const bellTower = new THREE.Group();
+    bellTower.position.set(-19.5, 0, 1.5);
+    const btShaft = new THREE.Mesh(new THREE.BoxGeometry(4.4, 15.5, 4.4), matStone);
+    btShaft.position.y = 7.75;
+    const btBelfry = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.4, 3.8), matWarmPlaster);
+    btBelfry.position.y = 17.0;
+    const btRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 4.6, 4), matTerracotta);
+    btRoof.rotation.y = Math.PI / 4;
+    btRoof.position.y = 20.9;
+    const btLantern = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), matFireGlow);
+    btLantern.userData.noShadow = true;
+    btLantern.position.y = 17.0;
+    bellTower.add(btShaft, btBelfry, btRoof, btLantern);
+    harbor.add(bellTower);
+
+    // 4 Colorful Market Stalls flanking the NE promenade
+    const stallSpecs = [
+      { x: -8.2, z: 5.8, rot: 0.75, col: 0xc93b2e },
+      { x: 4.5, z: 8.6, rot: -0.55, col: 0x2b72b8 },
+      { x: -4.2, z: -8.0, rot: 2.35, col: 0x2d946e },
+      { x: 10.2, z: -1.5, rot: -1.35, col: 0xe09428 },
+    ];
+    for (const st of stallSpecs) {
+      const stall = createMarketStall(st.col);
+      stall.position.set(st.x, 0.95, st.z);
+      stall.rotation.y = st.rot;
+      harbor.add(stall);
+    }
+
+    // Overhead Swaying Harbor Lantern Garland Archway leading NE toward the Causeway & Quay!
+    const archGroup = new THREE.Group();
+    archGroup.position.set(12.5, 0.6, -12.5);
+    archGroup.rotation.y = Math.PI * 0.75;
+    for (const sx of [-5.2, 5.2]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 6.8, 0.95), matTimber);
+      pillar.position.set(sx, 3.4, 0);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.45, 1.35), matGold);
+      cap.position.set(sx, 6.9, 0);
+      archGroup.add(pillar, cap);
+    }
+    const garlands = [];
+    for (let l = 0; l < 7; l++) {
+      const t = l / 6;
+      const lx = -4.6 + t * 9.2;
+      const sag = Math.sin(t * Math.PI) * 1.15;
+      const lantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 8, 8),
+        l % 2 === 0 ? matFireGlow : matWindowGlow
+      );
+      lantern.userData.noShadow = true;
+      lantern.position.set(lx, 6.4 - sag, 0);
+      archGroup.add(lantern);
+      garlands.push({ mesh: lantern, baseY: 6.4 - sag, phase: l * 0.8 });
+    }
+    animated.lanternGarlands.push(...garlands);
+    harbor.add(archGroup);
+
+    const harborLight = new THREE.PointLight(0xffb454, 2.2, 42, 1.6);
+    harborLight.position.set(10, 6.5, -10);
+    harbor.add(harborLight);
+
+    worldGroup.add(harbor);
+
+    // Timber Windskiff Quay & Boathouse at water's edge (-170, 150 -> -160, 140)
+    const quay = new THREE.Group();
+    quay.position.set(-171, WORLD_CONFIG_SEA(), 151);
+    quay.rotation.y = Math.PI * 0.74;
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.55, 18.5), matTimber);
+    deck.position.set(0, 1.35, 3.0);
+    quay.add(deck);
+
+    for (const px of [-2.9, 2.9]) {
+      for (let pz = -5; pz <= 11; pz += 4) {
+        const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 5.2, 8), matTimber);
+        piling.position.set(px, 0.1, pz);
+        quay.add(piling);
+      }
+    }
+
+    // Boathouse canopy & glowing dock beacon
+    const shedRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.4, 4), matTerracotta);
+    shedRoof.rotation.y = Math.PI / 4;
+    shedRoof.position.set(-2.2, 4.9, -3.2);
+    quay.add(shedRoof);
+    for (const ox of [-3.8, -0.6]) {
+      for (const oz of [-4.8, -1.6]) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.6, 0.25), matTimber);
+        p.position.set(ox, 2.6, oz);
+        quay.add(p);
+      }
+    }
+
+    // Dock cargo crates & lantern post at tip of pier
+    const crate1 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 1.3), matTimber);
+    crate1.position.set(-1.8, 2.2, 6.5);
+    const crate2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), matTimber);
+    crate2.position.set(-0.6, 2.1, 7.1);
+    const pierPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.6, 6), matTimber);
+    pierPost.position.set(2.8, 3.3, 11.2);
+    const pierOrb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), matFireGlow);
+    pierOrb.userData.noShadow = true;
+    pierOrb.position.set(2.8, 5.25, 11.2);
+    quay.add(crate1, crate2, pierPost, pierOrb);
+
+    worldGroup.add(quay);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. AMBER GORGE VIADUCT (275, -175) — 7-Arch Roman Stone Aqueduct over River
+  // ---------------------------------------------------------------------------
+  {
+    const vx = 275;
+    const vz = -175;
+    const viaduct = new THREE.Group();
+    // Exact alignment with carved river gorge in terrain-erosion.js:
+    // Local X spans across the gorge from SW bank (-62) to NE bank (+62); river flows through arches along Local Z!
+    viaduct.position.set(vx, 0, vz);
+    viaduct.rotation.y = 0.58;
+
+    const deckY = 34.5;
+    const archCount = 7;
+    const spanStep = 14.8;
+    const startX = -((archCount - 1) * 0.5) * spanStep; // -44.4 .. +44.4
+
+    // 8 Tall tapered Roman masonry piers with triangular river cutwaters descending to -4.5m!
+    for (let p = 0; p <= archCount; p++) {
+      const px = startX - spanStep * 0.5 + p * spanStep;
+      const pierH = deckY + 4.5;
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(3.8, pierH, 6.6), matRedSandstone);
+      pier.position.set(px, deckY - pierH * 0.5, 0);
+      viaduct.add(pier);
+
+      // Stone cutwater bases in the river channel
+      if (Math.abs(px) < 42) {
+        const cutwater = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.2, 8.5, 4), matStone);
+        cutwater.position.set(px, 1.5, 0);
+        cutwater.scale.set(0.85, 1, 1.65);
+        viaduct.add(cutwater);
+      }
+    }
+
+    // 7 True Open Semi-Circular Roman Stone Arches (glider can fly right under or over!)
+    const archRadius = (spanStep - 3.8) * 0.5; // 5.5m radius -> 11.0m clear opening!
+    const springY = deckY - archRadius - 2.4;
+    for (let a = 0; a < archCount; a++) {
+      const ax = startX + a * spanStep;
+      const segs = 9;
+      for (let s = 0; s < segs; s++) {
+        const t0 = (s / segs) * Math.PI;
+        const t1 = ((s + 1) / segs) * Math.PI;
+        const tm = (t0 + t1) * 0.5;
+        const arcLen = archRadius * (t1 - t0) + 0.45;
+        const voussoir = new THREE.Mesh(
+          new THREE.BoxGeometry(arcLen, 2.35, 6.4),
+          s === 4 ? matGold : matRedSandstone
+        );
+        voussoir.position.set(
+          ax - Math.cos(tm) * (archRadius + 0.9),
+          springY + Math.sin(tm) * (archRadius + 0.9),
+          0
+        );
+        voussoir.rotation.z = tm - Math.PI * 0.5;
+        viaduct.add(voussoir);
+      }
+
+      // Crimson heraldic banner hanging from alternate piers
+      if (a % 2 === 1) {
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 6.8), matCrimson);
+        banner.material.side = THREE.DoubleSide;
+        banner.position.set(ax - spanStep * 0.5, deckY - 6.2, 3.45);
+        viaduct.add(banner);
+        const bannerBack = banner.clone();
+        bannerBack.position.z = -3.45;
+        viaduct.add(bannerBack);
+      }
+    }
+
+    // Continuous upper stone roadway + aqueduct water channel + parapets
+    const totalLen = 128;
+    const roadDeck = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 2.4, 7.6), matStone);
+    roadDeck.position.set(0, deckY - 0.8, 0);
+    viaduct.add(roadDeck);
+
+    for (const sz of [-3.35, 3.35]) {
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 1.35, 0.75), matRedSandstone);
+      parapet.position.set(0, deckY + 1.0, sz);
+      viaduct.add(parapet);
+    }
+
+    // Flowing turquoise aqueduct water trough along center crown
+    const waterStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(totalLen - 4, 1.8),
+      new THREE.MeshBasicMaterial({ color: 0x3be6d4 })
+    );
+    waterStrip.userData.noShadow = true;
+    waterStrip.rotation.x = -Math.PI / 2;
+    waterStrip.position.set(0, deckY + 0.45, 0);
+    viaduct.add(waterStrip);
+
+    // Twin Roman Gatehouse Watchtowers at SW (-54) & NE (+54) bridgeheads
+    for (const bx of [-54, 54]) {
+      for (const bz of [-4.4, 4.4]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(4.2, 11.5, 4.2), matRedSandstone);
+        tower.position.set(bx, deckY + 4.8, bz);
+        const tRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.6, 4), matTerracotta);
+        tRoof.rotation.y = Math.PI / 4;
+        tRoof.position.set(bx, deckY + 12.3, bz);
+        const brazier = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), matFireGlow);
+        brazier.userData.noShadow = true;
+        brazier.position.set(bx, deckY + 8.5, bz > 0 ? bz + 2.2 : bz - 2.2);
+        viaduct.add(tower, tRoof, brazier);
+      }
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 12.8), matStone);
+      lintel.position.set(bx, deckY + 8.4, 0);
+      viaduct.add(lintel);
+    }
+
+    worldGroup.add(viaduct);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. CEDARWATCH REEF LIGHTHOUSE (255, 205) & CORAL SEA-ARCH (206, 222)
+  // ---------------------------------------------------------------------------
+  {
+    const lx = 255;
+    const lz = 205;
+    const ly = sampleContinentalHeight(lx, lz);
+    const lh = new THREE.Group();
+    lh.position.set(lx, ly - 0.3, lz);
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 8.4, 2.8, 10), matStone);
+    plinth.position.y = 1.4;
+    lh.add(plinth);
+
+    // 5 Alternating Whitewashed Marble & Crimson Lighthouse Tower Bands
+    for (let b = 0; b < 5; b++) {
+      const rBot = 4.3 - b * 0.34;
+      const rTop = 4.3 - (b + 1) * 0.34;
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(rTop, rBot, 4.4, 12),
+        b % 2 === 0 ? matMarble : matCrimson
+      );
+      band.position.y = 2.8 + b * 4.4 + 2.2;
+      lh.add(band);
+    }
+
+    // Gallery Deck + Brass Railing + Glass Fresnel Lantern + Verdigris Copper Cupola
+    const galleryY = 24.8;
+    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 2.9, 1.1, 12), matStone);
+    gallery.position.y = galleryY;
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.14, 6, 24), matGold);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.y = galleryY + 1.05;
+    lh.add(gallery, rail);
+
+    const lanternCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 2.1, 3.4, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfff0b4 })
+    );
+    lanternCore.userData.noShadow = true;
+    lanternCore.position.y = galleryY + 2.2;
+    lh.add(lanternCore);
+
+    const cupola = new THREE.Mesh(new THREE.SphereGeometry(2.45, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), matCopper);
+    cupola.position.y = galleryY + 3.8;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.2, 8), matGold);
+    spire.position.y = galleryY + 6.9;
+    lh.add(cupola, spire);
+
+    // Twin Rotating Volumetric Lighthouse Beams
+    const beamHead = new THREE.Group();
+    beamHead.position.y = galleryY + 2.2;
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8a2,
+      transparent: true,
+      opacity: 0.19,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    for (const dir of [-1, 1]) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(9.5, 68, 14, 1, true), coneMat);
+      cone.userData.noShadow = true;
+      cone.rotation.z = dir * (Math.PI / 2);
+      cone.position.x = dir * 35;
+      beamHead.add(cone);
+    }
+    lh.add(beamHead);
+    animated.lighthouseHead = beamHead;
+
+    // Keeper's Stone Cottage adjoining base
+    const cottage = createHarborVilla(7.2, 6.2, 5.6, 0.7, 0xc93b2e);
+    cottage.position.set(-9.5, 0.1, 3.5);
+    cottage.rotation.y = -0.65;
+    lh.add(cottage);
+
+    worldGroup.add(lh);
+
+    // Dramatic Natural Sculpted Limestone & Mossy Sea-Arch in the Coral Shoals (134, 208) framing Cedarwatch Reef!
+    const archGroup = new THREE.Group();
+    archGroup.position.set(134, -1.5, 208);
+    archGroup.rotation.y = 1.55;
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0xdcc9ab,
+      map: pbr.cliff.map,
+      bumpMap: pbr.cliff.bumpMap,
+      bumpScale: 1.2,
+      roughness: 0.84,
+    });
+    const mossMat = new THREE.MeshStandardMaterial({
+      color: 0x4c823b,
+      map: pbr.grass.map,
+      roughness: 0.85,
+    });
+    const segs = 11;
+    const spanR = 16.5;
+    for (let i = 0; i <= segs; i++) {
+      const t = (i / segs) * Math.PI;
+      const rx = Math.cos(t) * spanR;
+      const ry = Math.sin(t) * 15.5;
+      const rad = 4.6 - Math.sin(t) * 1.65;
+      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), rockMat);
+      boulder.position.set(rx, ry, Math.sin(t * 2) * 1.2);
+      boulder.scale.set(1.25, 1.15, 1.35);
+      archGroup.add(boulder);
+
+      if (t > 0.55 && t < 2.55) {
+        const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * 0.78, 1), mossMat);
+        moss.position.set(rx, ry + rad * 0.52, Math.sin(t * 2) * 1.2);
+        moss.scale.set(1.2, 0.45, 1.1);
+        archGroup.add(moss);
+      }
+    }
+    worldGroup.add(archGroup);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. SALTGLASS WINDMILL TERRACE (-325, -85) — 3 Lattice-Sail Windmills
+  // ---------------------------------------------------------------------------
+  {
+    const wx = -325;
+    const wz = -85;
+    const wy = sampleContinentalHeight(wx, wz);
+    const mills = new THREE.Group();
+    mills.position.set(wx, wy - 0.3, wz);
+
+    const millConfigs = [
+      { x: 0, z: 0, s: 1.16, rot: 0.52 },
+      { x: -19, z: 14, s: 0.88, rot: 0.68 },
+      { x: 17, z: -15, s: 0.92, rot: 0.42 },
+    ];
+    for (const mc of millConfigs) {
+      const m = new THREE.Group();
+      const groundOffset = sampleContinentalHeight(wx + mc.x, wz + mc.z) - wy;
+      m.position.set(mc.x, Math.max(-2.5, groundOffset), mc.z);
+      m.rotation.y = mc.rot;
+      m.scale.setScalar(mc.s);
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.2, 4.2, 10), matStone);
+      base.position.y = 2.1;
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 4.0, 11.5, 10), matWarmPlaster);
+      tower.position.y = 9.8;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.8, 10), matTerracotta);
+      cap.position.y = 17.4;
+      m.add(base, tower, cap);
+
+      // Rotating 4-Blade Timber & Canvas Windmill Rotor
+      const rotor = new THREE.Group();
+      rotor.position.set(0, 14.5, 3.3);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.4, 8), matGold);
+      hub.rotation.x = Math.PI / 2;
+      rotor.add(hub);
+
+      for (let b = 0; b < 4; b++) {
+        const armGroup = new THREE.Group();
+        armGroup.rotation.z = (b * Math.PI) / 2;
+        const spar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 10.8, 0.28), matTimber);
+        spar.position.y = 5.4;
+        const sail = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 8.6), matSailCloth);
+        sail.position.set(1.25, 6.2, 0.06);
+        sail.rotation.y = 0.14;
+        armGroup.add(spar, sail);
+        rotor.add(armGroup);
+      }
+      m.add(rotor);
+      animated.windmillRotors.push(rotor);
+      mills.add(m);
+    }
+
+    // Miller's Granary Villa
+    const granary = createHarborVilla(8.4, 6.8, 5.8, 0.75, 0xd98a2b);
+    granary.position.set(12, 0, 12);
+    granary.rotation.y = -0.85;
+    mills.add(granary);
+
+    worldGroup.add(mills);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. FROSTPEAK PINE OBSERVATORY (-145, -345) — Alpine Astrolabe Copper Dome
+  // ---------------------------------------------------------------------------
+  {
+    const ox = -145;
+    const oz = -345;
+    const oy = sampleContinentalHeight(ox, oz);
+    const obs = new THREE.Group();
+    obs.position.set(ox, oy - 0.3, oz);
+
+    const bastion = new THREE.Mesh(new THREE.CylinderGeometry(13.5, 15.2, 5.2, 12), matStone);
+    bastion.position.y = 2.6;
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 9.2, 6.4, 16), matMarble);
+    drum.position.y = 8.4;
+    obs.add(bastion, drum);
+
+    // Rotating Verdigris Copper Observatory Dome + Brass Telescope
+    const domeGroup = new THREE.Group();
+    domeGroup.position.y = 11.6;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(8.7, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), matCopper);
+    const crest = new THREE.Mesh(new THREE.TorusGeometry(8.8, 0.25, 8, 28), matGold);
+    crest.rotation.y = Math.PI / 2;
+
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 10.5, 12), matGold);
+    scope.rotation.x = -0.68;
+    scope.position.set(0, 4.8, 5.8);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.2, 12), matCyanCrystal);
+    lens.userData.noShadow = true;
+    lens.rotation.x = -0.68;
+    lens.position.set(0, 8.1, 9.8);
+    domeGroup.add(dome, crest, scope, lens);
+    obs.add(domeGroup);
+    animated.observatoryDome = domeGroup;
+
+    const scholarHall = createHarborVilla(7.8, 6.6, 5.8, 0.8, 0x2c6eb8);
+    scholarHall.position.set(-13.5, -0.5, 8.5);
+    scholarHall.rotation.y = 0.72;
+    obs.add(scholarHall);
+
+    worldGroup.add(obs);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. SUNKEN COLONNADE SANCTUM (35, 315) — Marble Peristyle & Lagoon Ruins
+  // ---------------------------------------------------------------------------
+  {
+    const sx = 35;
+    const sz = 315;
+    const sy = sampleContinentalHeight(sx, sz);
+    const sanctum = new THREE.Group();
+    sanctum.position.set(sx, sy - 0.3, sz);
+
+    const stylobate = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 16.2, 2.2, 16), matMarble);
+    stylobate.position.y = 1.1;
+    const pool = new THREE.Mesh(
+      new THREE.CylinderGeometry(9.6, 9.6, 0.35, 16),
+      new THREE.MeshBasicMaterial({ color: 0x3ce8d8 })
+    );
+    pool.userData.noShadow = true;
+    pool.position.y = 2.15;
+    sanctum.add(stylobate, pool);
+
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const broken = i === 3 || i === 8;
+      const ch = broken ? 4.6 : 8.4;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.76, ch, 12), matMarble);
+      col.position.set(Math.cos(ang) * 12.2, 2.2 + ch * 0.5, Math.sin(ang) * 12.2);
+      sanctum.add(col);
+      if (!broken) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 1.9), matGold);
+        cap.position.set(Math.cos(ang) * 12.2, 2.2 + ch + 0.25, Math.sin(ang) * 12.2);
+        sanctum.add(cap);
+      }
+    }
+
+    // Partial marble architrave ring
+    const archRing = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.65, 6, 24, Math.PI * 1.45), matMarble);
+    archRing.rotation.x = Math.PI / 2;
+    archRing.position.y = 11.1;
+    sanctum.add(archRing);
+
+    // Levitating Sun-Prism Monolith
+    const prism = new THREE.Mesh(new THREE.OctahedronGeometry(2.2, 0), matGold);
+    prism.position.y = 6.5;
+    sanctum.add(prism);
+    animated.sanctumPrism = prism;
+
+    worldGroup.add(sanctum);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. 5 INTERACTIVE SOLAR RELAYS (+ Citadel Light Conduit Beams) & 6 CAIRNS
+  // ---------------------------------------------------------------------------
+  const citadelApex = new THREE.Vector3(
+    0,
+    sampleContinentalHeight(0, -15) + 42.0,
+    -15
+  );
+
+  for (const lm of LANDMARK_DISTRICTS) {
+    // Lookout Cairn in 6 districts (all except Tidal Sanctum or first 6 districts)
+    if (animated.cairnNodes.length < 6) {
+      const cx = lm.x + lm.cairnOffset.x;
+      const cz = lm.z + lm.cairnOffset.z;
+      const cy = Math.max(1.8, sampleContinentalHeight(cx, cz));
+      const cairn = new THREE.Group();
+      cairn.position.set(cx, cy, cz);
+
+      for (let s = 0; s < 4; s++) {
+        const stone = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.15 - s * 0.2, 0),
+          s === 3 ? matGold : matStone
+        );
+        stone.position.y = 0.5 + s * 0.72;
+        stone.scale.y = 0.65;
+        cairn.add(stone);
+      }
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.8, 6), matTimber);
+      pole.position.set(0.65, 1.9, 0);
+      const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.6, 3), matCrimson);
+      pennant.rotation.z = -Math.PI / 2;
+      pennant.position.set(1.4, 3.4, 0);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), matCyanCrystal);
+      gem.userData.noShadow = true;
+      gem.position.y = 3.35;
+      cairn.add(pole, pennant, gem);
+
+      worldGroup.add(cairn);
+      animated.cairnNodes.push({
+        id: `cairn-${lm.id}`,
+        districtId: lm.id,
+        name: `${lm.shortName} Overlook`,
+        x: cx,
+        y: cy,
+        z: cz,
+        discovered: lm.id === 'lantern-harbor', // starting harbor cairn logged at start!
+        gem,
+        pennant,
+      });
+    }
+
+    if (!lm.relay) continue;
+
+    // Place Amber Viaduct's relay right on the SW Bridgehead Plaza (228, -144) where the road & viaduct meet!
+    let rx = lm.x + 14;
+    let rz = lm.z + 14;
+    if (lm.id === 'amber-viaduct') {
+      rx = 229;
+      rz = -145;
+    } else if (lm.id === 'cedarwatch-lighthouse') {
+      rx = lm.x - 12;
+      rz = lm.z - 12;
+    } else if (lm.id === 'pine-observatory') {
+      rx = lm.x + 15;
+      rz = lm.z + 12;
+    } else if (lm.id === 'saltglass-ridge') {
+      rx = lm.x + 13;
+      rz = lm.z + 11;
+    } else if (lm.id === 'tidal-sanctum') {
+      rx = lm.x;
+      rz = lm.z + 16;
+    }
+    const ry = Math.max(1.8, sampleContinentalHeight(rx, rz));
+
+    const relayGroup = new THREE.Group();
+    relayGroup.position.set(rx, ry, rz);
+
+    const altar = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 1.5, 8), matStone);
+    altar.position.y = 0.75;
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 2.8, 8), matMarble);
+    pillar.position.y = 2.6;
+
+    const gyroOuter = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.16, 8, 24), matGold);
+    gyroOuter.position.y = 4.9;
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+    const coreOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 1), coreMat);
+    coreOrb.userData.noShadow = true;
+    coreOrb.position.y = 4.9;
+
+    // Vertical beacon pillar so player spots unaligned relays from afar
+    const beaconMat = new THREE.MeshBasicMaterial({
+      color: 0xffca64,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const skyBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.95, 58, 8, 1, true), beaconMat);
+    skyBeacon.userData.noShadow = true;
+    skyBeacon.position.y = 32;
+
+    relayGroup.add(altar, pillar, gyroOuter, coreOrb, skyBeacon);
+    worldGroup.add(relayGroup);
+
+    // Golden Solar Conduit Beam linking this Relay straight to the Great Sundial Citadel apex once aligned!
+    const origin = new THREE.Vector3(rx, ry + 4.9, rz);
+    const dist = origin.distanceTo(citadelApex);
+    const mid = origin.clone().add(citadelApex).multiplyScalar(0.5);
+    const linkMat = new THREE.MeshBasicMaterial({
+      color: 0x68f7b8,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const linkBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, dist, 8, 1, true), linkMat);
+    linkBeam.userData.noShadow = true;
+    linkBeam.position.copy(mid);
+    linkBeam.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      citadelApex.clone().sub(origin).normalize()
+    );
+    linkBeam.visible = false;
+    worldGroup.add(linkBeam);
+
+    animated.relayNodes.push({
+      id: lm.id,
+      districtId: lm.id,
+      relayIndex: lm.relayIndex,
+      name: lm.name,
+      shortName: lm.shortName,
+      x: rx,
+      y: ry,
+      z: rz,
+      aligned: false,
+      gyroOuter,
+      coreOrb,
+      coreMat,
+      beaconMat,
+      linkBeam,
+    });
+  }
+
+  enableShadows(worldGroup);
+  scene.add(worldGroup);
+
+  return {
+    group: worldGroup,
+    relays: animated.relayNodes,
+    cairns: animated.cairnNodes,
+    setRelayAligned(relayOrId, aligned = true) {
+      const targetId = typeof relayOrId === 'string' ? relayOrId : relayOrId?.id || relayOrId?.districtId;
+      const node = animated.relayNodes.find((r) => r.id === targetId);
+      if (!node) return null;
+      node.aligned = aligned;
+      node.coreMat.color.setHex(aligned ? 0x66f7b4 : 0xffb84d);
+      node.beaconMat.color.setHex(aligned ? 0x66f7b4 : 0xffca64);
+      node.beaconMat.opacity = aligned ? 0.34 : 0.24;
+      node.linkBeam.visible = aligned;
+
+      const litCount = animated.relayNodes.filter((r) => r.aligned).length;
+      if (animated.citadelBeam) {
+        animated.citadelBeam.material.opacity = 0.24 + litCount * 0.11;
+        animated.citadelBeam.scale.set(1 + litCount * 0.22, 1, 1 + litCount * 0.22);
+      }
+      return node;
+    },
+    setRelayVisualAligned(relayOrId, aligned = true) {
+      return this.setRelayAligned(relayOrId, aligned);
+    },
+    updateMonuments(dtOrElapsed, maybeElapsed) {
+      const elapsed = maybeElapsed !== undefined ? maybeElapsed : dtOrElapsed;
+      animated.armillaryRings.forEach((ring, idx) => {
+        ring.rotation.x = elapsed * (0.35 + idx * 0.14) + idx * 0.7;
+        ring.rotation.y = elapsed * (0.46 - idx * 0.12);
+        ring.rotation.z = Math.sin(elapsed * 0.4 + idx) * 0.5;
+      });
+      for (const rotor of animated.windmillRotors) {
+        rotor.rotation.z = -elapsed * 0.95;
+      }
+      if (animated.lighthouseHead) {
+        animated.lighthouseHead.rotation.y = elapsed * 0.55;
+      }
+      if (animated.observatoryDome) {
+        animated.observatoryDome.rotation.y = Math.sin(elapsed * 0.18) * 0.65;
+      }
+      if (animated.sanctumPrism) {
+        animated.sanctumPrism.position.y = 6.5 + Math.sin(elapsed * 1.8) * 0.55;
+        animated.sanctumPrism.rotation.y = elapsed * 0.85;
+      }
+      for (const r of animated.relayNodes) {
+        r.gyroOuter.rotation.y = elapsed * (r.aligned ? 2.1 : 0.85);
+        r.gyroOuter.rotation.x = Math.sin(elapsed * 1.2 + r.relayIndex) * 0.45;
+        r.coreOrb.rotation.y = -elapsed * 1.5;
+        r.coreOrb.position.y = 4.9 + Math.sin(elapsed * 2.4 + r.relayIndex) * 0.22;
+      }
+      for (const c of animated.cairnNodes) {
+        c.gem.rotation.y = elapsed * 1.8;
+        c.pennant.rotation.y = Math.sin(elapsed * 3.5 + c.x) * 0.22;
+      }
+      for (const lg of animated.lanternGarlands) {
+        lg.mesh.position.y = lg.baseY + Math.sin(elapsed * 2.2 + lg.phase) * 0.08;
+      }
+    },
+  };
+}
+
+function WORLD_CONFIG_SEA() {
+  return 0;
+}

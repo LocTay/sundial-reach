@@ -1,259 +1,393 @@
-// Sundial Reach v3 — Main bootstrap orchestrating offline painterly assets, 2.5D parallax engine, physics, routes, and Atlas.
+// Sundial Reach v4 — Real-Time 3D WebGL / Three.js Open-World Archipelago Engine Entrypoint.
 
-import { loadPainterlyAssets } from './assets.js';
-import { createAudioEngine } from './audio.js';
-import { LANDMARKS, TIME_PRESETS } from './config.js';
-import { createHudController } from './hud.js';
-import { createInputController } from './input.js';
-import { createMapSystem } from './map.js';
-import { createPainterlyRenderer } from './painterly.js';
-import { createMovementSystem } from './physics.js';
-import { createQuestSystem } from './quests.js';
+import * as THREE from 'three';
+import { createCameraDirector } from './camera-director.js';
+import { createCartographerHud } from './cartographer-hud.js';
+import { buildFoliageAndProps } from './foliage-instancer.js';
+import { createArticulatedExplorer, createTrimaranWindskiff } from './hero-and-vehicles.js';
+import { createInputController } from './input-bindings.js';
+import { buildAllMonumentDistricts } from './landmarks-3d.js';
+import { createLivingWorldActors } from './npcs-and-wildlife.js';
+import { createGerstnerOceanSystem } from './ocean-shader.js';
+import { createProceduralNormalAndAlbedoMaps } from './pbr-materials.js';
+import { createHdrPostProcessor } from './post-processing.js';
+import { createQuestAndDiscovery } from './quest-and-discovery.js';
+import { createRouteNavigation } from './route-navigation.js';
+import { createAtmosphericSkyShader } from './sky-atmosphere.js';
+import { createProceduralSoundscape } from './spatial-audio.js';
+import { buildErodedTerrainMesh, sampleContinentalHeight } from './terrain-erosion.js';
+import { createTraversalPhysics } from './traversal-physics.js';
+import { createTopographicWorldAtlas } from './world-atlas-map.js';
+import { LANDMARK_DISTRICTS, PLAYER_START, SKIFF_START } from './world-config.js';
 
-async function bootstrapSundialReach() {
-  const canvas = document.getElementById('game-canvas');
-  const titleOverlay = document.getElementById('title-overlay');
-  const startBtn = document.getElementById('start-btn');
+const canvas = document.getElementById('game-canvas');
+const titleOverlay = document.getElementById('title-overlay');
+const startBtn = document.getElementById('start-btn');
 
-  const assets = await loadPainterlyAssets();
-  const renderer = createPainterlyRenderer(canvas, assets);
-  const movement = createMovementSystem();
-  const quests = createQuestSystem();
-  const audio = createAudioEngine();
+// 1. WebGL2 Renderer (Linear HDR pipeline into HalfFloat MSAA post-processor)
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
-  let timePresetIndex = 0;
-  let gameStarted = false;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.4, 2600);
 
-  const hud = createHudController({
-    onSelectRoute(idx) {
-      quests.selectRoute(idx);
-      audio.playEffect('shard');
-    },
-  });
+// 2. Build Procedural PBR Material Suite, Eroded 3D Archipelago, Volumetric Sky, Ocean, Landmarks, Foliage & Wildlife
+const pbr = createProceduralNormalAndAlbedoMaps(renderer);
+const terrainMesh = buildErodedTerrainMesh(pbr);
+scene.add(terrainMesh);
 
-  const maps = createMapSystem(assets.atlasChart, {
-    onSetWaypoint(wx, wz, label, matchedLm) {
-      quests.setCustomWaypoint(wx, wz, label, matchedLm);
-      audio.playEffect('cairn');
-    },
-  });
+const sky = createAtmosphericSkyShader(scene);
+const ocean = createGerstnerOceanSystem();
+scene.add(ocean.mesh);
 
-  const input = createInputController(canvas, {
-    onSelectRoute(idx) {
-      if (!gameStarted) return;
-      quests.selectRoute(idx);
-      audio.playEffect('shard');
-    },
-    onToggleAtlas() {
-      if (!gameStarted) return;
-      maps.toggleAtlas();
-    },
-    onCycleTime() {
-      if (!gameStarted) return;
-      timePresetIndex = (timePresetIndex + 1) % TIME_PRESETS.length;
-      hud.showNotification(
-        `✦ ${TIME_PRESETS[timePresetIndex].name.toUpperCase()}`,
-        'SUNLIGHT & LAGOON REFLECTIONS SHIFTED ACROSS THE REACH',
-        2.6
-      );
-    },
-  });
+const monuments = buildAllMonumentDistricts(scene, pbr);
+const foliage = buildFoliageAndProps(scene, pbr);
+const livingWorld = createLivingWorldActors(scene, pbr);
 
-  startBtn.addEventListener('click', () => {
-    if (gameStarted) return;
+const explorer = createArticulatedExplorer(scene, pbr);
+const windskiff = createTrimaranWindskiff(scene, pbr, SKIFF_START);
+
+// 3. Traversal Physics, Camera Director, 3D Route Navigator, Quest Progression, Atlas, HUD & Audio
+const audio = createProceduralSoundscape();
+const physics = createTraversalPhysics();
+const cameraDirector = createCameraDirector(camera, PLAYER_START.yaw);
+const routeNav = createRouteNavigation(scene);
+const quest = createQuestAndDiscovery(monuments, foliage, audio);
+const atlas = createTopographicWorldAtlas((districtId) => {
+  quest.setPinnedDistrict(districtId);
+  audio.playShardChime(2);
+});
+const hud = createCartographerHud(camera, (slot) => {
+  routeNav.selectRouteSlot(slot);
+  audio.playShardChime(slot);
+});
+const postProcessor = createHdrPostProcessor(renderer);
+
+let gameStarted = false;
+let showcaseView = null;
+const helmTmp = new THREE.Vector3();
+
+function beginExpedition() {
+  if (!gameStarted) {
     gameStarted = true;
-    titleOverlay.classList.add('hidden');
-    hud.showHud(true);
-    audio.init();
-    hud.showNotification(
-      '✦ EXPEDITION BEGUN AT LANTERN HARBOR',
-      'WALK THE CAUSEWAY [1], SAIL THE WINDSKIFF [2], OR RIDE CANYON THERMALS [3]',
-      4.2
-    );
-  });
-
-  window.addEventListener('resize', () => renderer.resize());
-
-  const viewParam = new URLSearchParams(window.location.search).get('view');
-  if (viewParam) {
-    gameStarted = true;
-    titleOverlay.classList.add('hidden');
-    hud.showHud(true);
-    applyShowcaseState(viewParam);
+    if (titleOverlay) titleOverlay.classList.add('hidden');
+    hud.setVisible(true);
   }
-
-  function applyShowcaseState(mode) {
-    const { player, skiff, trail } = movement;
-    if (mode === 'vista') {
-      // Shot 1 (Cover): On foot at Lantern Harbor cobblestone overlook facing Great Sundial Spire & Windmills
-      player.x = -205;
-      player.z = 182;
-      player.speed = 14;
-      player.mounted = false;
-      player.gliding = false;
-      quests.selectRoute(1);
-      quests.setCustomWaypoint(-340, -75, 'Saltglass Windmill Ridge', LANDMARKS[2]);
-      timePresetIndex = 0;
-    } else if (mode === 'skiff') {
-      // Shot 2 (Vehicle): Sailing Sun-Compass Windskiff across Coral Shoals toward Cedarwatch Lighthouse
-      quests.relays[0].aligned = true;
-      quests.relays[1].aligned = true;
-      quests.state.alignedRelays = 2;
-      quests.state.collectedShards = 9;
-      quests.state.discoveredCairns = 3;
-      player.mounted = true;
-      player.gliding = false;
-      player.x = 205;
-      player.z = 185;
-      player.speed = 39;
-      skiff.x = 205;
-      skiff.z = 185;
-      skiff.speed = 39;
-      skiff.windBoost = true;
-      quests.selectRoute(2);
-      quests.setCustomWaypoint(295, 145, 'Cedarwatch Lighthouse', LANDMARKS[5]);
-      quests.state.log = [
-        { title: 'Sun-Compass Skiff', sub: 'riding 14 kt tailwind across coral reef', tag: 'sailing' },
-        { title: 'Pine Observatory', sub: 'second solar beam linked to the Spire', tag: '2 of 5' },
-        { title: 'Cedarwatch Reef', sub: 'reach the striped lighthouse pier ahead', tag: '145m' },
-      ];
-      timePresetIndex = 0;
-    } else if (mode === 'glider') {
-      // Shot 3 (Aerial): Soaring on Gull-Wing Wind-Glider over Amber Canyon 7-Arch Roman Viaduct & Relay Shrine
-      quests.relays[0].aligned = true;
-      quests.relays[1].aligned = true;
-      quests.relays[2].aligned = true;
-      quests.state.alignedRelays = 3;
-      quests.state.collectedShards = 16;
-      quests.state.discoveredCairns = 5;
-      player.mounted = false;
-      player.grounded = false;
-      player.gliding = true;
-      player.inThermal = true;
-      player.x = 228;
-      player.z = -142;
-      player.y = 48;
-      player.speed = 42;
-      quests.selectRoute(3);
-      quests.setCustomWaypoint(295, 145, 'Cedarwatch Lighthouse', LANDMARKS[5]);
-      quests.state.log = [
-        { title: 'Amber Viaduct Lit', sub: 'seven Roman arches carry the third beam', tag: '+relay' },
-        { title: 'Gull-Wing Glider', sub: 'climbing golden gorge thermal updraft', tag: 'soaring' },
-        { title: 'Expedition Task', sub: '2 coastal relays remain along the south sea', tag: '3 of 5' },
-      ];
-      hud.showNotification(
-        '✦ AMBER CANYON RELAY ALIGNED',
-        'SEVEN ARCHES LINKED · 3 OF 5 SUN-RELAYS SHINE INTO THE GREAT SPIRE',
-        99
-      );
-      timePresetIndex = 2; // Amber Twilight
-    } else if (mode === 'atlas') {
-      // Shot 4 (World Chart): Full-screen Illustrated Archipelago Atlas showing 3 aligned beams & plotted sea route
-      quests.relays[0].aligned = true;
-      quests.relays[1].aligned = true;
-      quests.relays[2].aligned = true;
-      quests.state.alignedRelays = 3;
-      quests.state.collectedShards = 14;
-      quests.state.discoveredCairns = 4;
-      player.x = -35;
-      player.z = 15;
-      skiff.x = 95;
-      skiff.z = 165;
-      trail.length = 0;
-      [
-        [-245, 225], [-160, 140], [-55, 25], [-185, -55], [-340, -75],
-        [-260, -195], [-185, -310], [-75, -145], [85, -85], [275, -165],
-        [115, -55], [-35, 15],
-      ].forEach(([tx, tz]) => trail.push({ x: tx, z: tz }));
-      quests.selectRoute(2);
-      quests.setCustomWaypoint(295, 145, 'Cedarwatch Lighthouse', LANDMARKS[5]);
-      maps.setAtlasOpen(true);
-      timePresetIndex = 0;
-    }
-  }
-
-  let lastTime = performance.now();
-  let elapsed = 3.6;
-
-  function frame(now) {
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
-    elapsed += dt;
-
-    const windAngle = Math.PI * 0.24 + Math.sin(elapsed * 0.05) * 0.25;
-    const wind = {
-      x: Math.cos(windAngle),
-      z: -Math.sin(windAngle),
-      knots: 14,
-      cardinal: 'NE',
-    };
-
-    const inp = input.sampleFrame();
-
-    if (gameStarted && !maps.isAtlasOpen() && !viewParam) {
-      if (inp.summonPressed && movement.summonSkiff()) {
-        audio.playEffect('mount');
-        hud.showNotification('✦ WINDSKIFF SUMMONED', 'PRESS [E] TO BOARD YOUR SUN-COMPASS TRIMARAN', 2.4);
-      }
-
-      const interaction = quests.findNearbyInteraction(movement.player, movement.isNearSkiff(42));
-      if (inp.interactPressed && interaction) {
-        if (interaction.type === 'skiff') {
-          const res = movement.toggleMount();
-          if (res === 'mounted' || res === 'dismounted') audio.playEffect('mount');
-        } else {
-          quests.triggerInteraction(interaction, {
-            onNotify: (h, d) => hud.showNotification(h, d),
-            onChime: (k) => audio.playEffect(k),
-          });
-        }
-      }
-
-      const { jumped } = movement.update(dt, inp, wind, quests.state.collectedShards);
-      if (jumped) audio.playEffect('jump');
-
-      quests.update(movement.player, wind, {
-        onNotify: (h, d) => hud.showNotification(h, d),
-        onChime: (k) => audio.playEffect(k),
-      });
-      audio.update(dt, movement.player);
-    } else {
-      quests.update(movement.player, wind, {});
-    }
-
-    const postInteract = viewParam
-      ? null
-      : quests.findNearbyInteraction(movement.player, movement.isNearSkiff(42));
-
-    hud.update(
-      dt,
-      movement.player,
-      movement.skiff,
-      quests.state,
-      quests.relays,
-      postInteract,
-      wind,
-      TIME_PRESETS[timePresetIndex].name
-    );
-
-    maps.update(elapsed, movement.player, movement.skiff, quests.relays, movement.trail, quests.state);
-
-    renderer.render(dt, elapsed, {
-      player: movement.player,
-      skiff: movement.skiff,
-      relays: quests.relays,
-      activeRoute: quests.state.activeRoute,
-      activeTarget: quests.state.activeTarget,
-      timePresetIndex,
-      lookPan: inp.lookPan,
-      viewOverride: viewParam,
-    });
-
-    input.clearTransient();
-  }
-
-  requestAnimationFrame(frame);
+  audio.unlock();
 }
 
-bootstrapSundialReach();
+if (startBtn) {
+  startBtn.addEventListener('click', beginExpedition);
+}
+
+const input = createInputController(canvas, {
+  onAnyInput: () => {
+    if (showcaseView) {
+      showcaseView = null;
+      cameraDirector.clearShowcaseCamera();
+    }
+    if (gameStarted) audio.unlock();
+  },
+  onOrbit: (radX, radY) => cameraDirector.applyOrbitRadians(radX, radY),
+  onSpace: () => {
+    if (!gameStarted) {
+      beginExpedition();
+      return;
+    }
+    if (physics.toggleGliderOrJump()) {
+      audio.playShardChime(1);
+    }
+  },
+  onInteract: () => {
+    if (!gameStarted) return;
+    const item = quest.getNearestInteractable(physics.state);
+    if (!item) return;
+    if (item.type === 'relay') {
+      quest.alignRelay(item.relay);
+    } else if (item.type === 'board') {
+      physics.boardWindskiff();
+      audio.playShardChime(2);
+    } else if (item.type === 'disembark') {
+      physics.disembarkWindskiff();
+      audio.playShardChime(0);
+    }
+  },
+  onSelectRoute: (idx) => {
+    if (!gameStarted) return;
+    routeNav.selectRouteSlot(idx);
+    audio.playShardChime(idx);
+  },
+  onSummonSkiff: () => {
+    if (!gameStarted) return;
+    if (physics.summonWindskiffNearPlayer()) {
+      audio.playShardChime(3);
+    }
+  },
+  onToggleAtlas: () => {
+    if (!gameStarted) return;
+    atlas.toggleOpen();
+    audio.playShardChime(4);
+  },
+  onCycleTime: () => {
+    sky.cycleTimePreset();
+    audio.playShardChime(5);
+  },
+  onEscape: () => {
+    if (atlas.isOpen()) atlas.setOpen(false);
+  },
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const buf = new THREE.Vector2();
+  renderer.getDrawingBufferSize(buf);
+  postProcessor.resize(buf.x, buf.y);
+});
+
+// 4. Deterministic Real-Time 3D Showcase Views (?view=vista|skiff|glider|atlas)
+const params = new URLSearchParams(window.location.search);
+const requestedView = params.get('view');
+
+let elapsed = 14.5;
+
+if (requestedView) {
+  showcaseView = requestedView;
+  gameStarted = true;
+  if (titleOverlay) titleOverlay.classList.add('hidden');
+  hud.setVisible(true);
+
+  if (requestedView === 'vista') {
+    // 1-vista: Explorer on Lantern Harbor Promenade overlooking moored Trimaran Windskiff, lit Causeway & Great Sundial Citadel
+    sky.setTimePreset(0); // Golden Hour
+    quest.forcePreAlignRelays([0]);
+    quest.forceCollectShards(7);
+    monuments.cairns[2].discovered = true;
+
+    const px = -190;
+    const pz = 171;
+    const py = sampleContinentalHeight(px, pz);
+    Object.assign(physics.state, {
+      mode: 'foot',
+      x: px,
+      y: py,
+      z: pz,
+      yaw: Math.atan2(0 - px, -15 - pz),
+      horizontalSpeed: 5.5,
+      grounded: true,
+      skiffX: -164,
+      skiffZ: 144,
+      skiffYaw: Math.PI * 0.64,
+      skiffSpeed: 0,
+    });
+    quest.setPinnedDistrict('pine-observatory');
+    routeNav.selectRouteSlot(0);
+    cameraDirector.setShowcaseCamera(
+      { x: -198.4, y: py + 4.2, z: 178.4 },
+      { x: -84, y: 30.0, z: 64 }
+    );
+  } else if (requestedView === 'skiff') {
+    // 2-skiff: Sailing Trimaran Windskiff across caustic turquoise reef shoals past the Mossy Sea-Arch (134, 208) toward Cedarwatch Lighthouse (255, 205)!
+    sky.setTimePreset(1); // Crisp Midday reef caustics
+    quest.forcePreAlignRelays([0, 1]);
+    quest.forceCollectShards(12);
+    monuments.cairns[2].discovered = true;
+    monuments.cairns[3].discovered = true;
+
+    const sx = 98;
+    const sz = 228;
+    const syaw = Math.atan2(255 - sx, 205 - sz);
+    windskiff.root.position.set(sx, 0.38, sz);
+    windskiff.root.rotation.y = syaw;
+    windskiff.root.updateMatrixWorld(true);
+    windskiff.getHelmWorldPosition(helmTmp);
+
+    Object.assign(physics.state, {
+      mode: 'skiff',
+      x: helmTmp.x,
+      y: helmTmp.y,
+      z: helmTmp.z,
+      yaw: syaw,
+      turnRate: -0.22,
+      horizontalSpeed: 39.0,
+      skiffX: sx,
+      skiffZ: sz,
+      skiffYaw: syaw,
+      skiffSpeed: 39.0,
+    });
+    quest.setPinnedDistrict('cedarwatch-lighthouse');
+    routeNav.selectRouteSlot(1);
+    cameraDirector.setShowcaseCamera(
+      { x: 83.2, y: 7.4, z: 238.8 },
+      { x: 204, y: 12.2, z: 206 }
+    );
+  } else if (requestedView === 'glider') {
+    // 3-glider: Soaring on Gull-Wing Glider looking straight through all 7 open Roman arches of Amber Gorge Viaduct & turquoise canyon river!
+    sky.setTimePreset(2); // Crimson Sunset
+    quest.forcePreAlignRelays([0, 1, 3], {
+      headline: '✦ THERMAL UPDRAFT CAUGHT',
+      detail: 'SOARING TOWARD AMBER GORGE VIADUCT · 3 OF 5 RELAYS ALIGNED',
+    });
+    quest.forceCollectShards(17);
+    monuments.cairns[2].discovered = true;
+    monuments.cairns[3].discovered = true;
+    monuments.cairns[4].discovered = true;
+
+    const gx = 275 + 60 * Math.sin(0.58);
+    const gz = -175 + 60 * Math.cos(0.58);
+    const gy = 27.5;
+    const gyaw = Math.atan2(-Math.sin(0.58), -Math.cos(0.58));
+    Object.assign(physics.state, {
+      mode: 'glider',
+      x: gx,
+      y: gy,
+      z: gz,
+      yaw: gyaw,
+      bank: -0.18,
+      turnRate: 0.32,
+      horizontalSpeed: 31.0,
+      grounded: false,
+      inThermal: true,
+    });
+    quest.setPinnedDistrict('amber-viaduct');
+    routeNav.selectRouteSlot(2);
+    cameraDirector.setShowcaseCamera(
+      {
+        x: 275 + 73.5 * Math.sin(0.58) + 1.2,
+        y: 31.8,
+        z: -175 + 73.5 * Math.cos(0.58) - 0.8,
+      },
+      { x: 275, y: 22.0, z: -175 }
+    );
+  } else if (requestedView === 'atlas') {
+    // 4-atlas: Full 3D Hillshaded Topographic World Atlas open over sunlit archipelago
+    sky.setTimePreset(0);
+    quest.forcePreAlignRelays([0, 1, 3]);
+    quest.forceCollectShards(18);
+    monuments.cairns[2].discovered = true;
+    monuments.cairns[3].discovered = true;
+    quest.setPinnedDistrict('amber-viaduct');
+    routeNav.selectRouteSlot(2);
+    atlas.setOpen(true);
+  }
+}
+
+// Sync initial Explorer & Windskiff transforms before first render
+windskiff.root.position.set(physics.state.skiffX, 0.36, physics.state.skiffZ);
+windskiff.root.rotation.y = physics.state.skiffYaw;
+windskiff.updateSkiffVisuals(elapsed, physics.state.skiffSpeed, physics.state.turnRate);
+explorer.updateAnimation(elapsed, physics.state);
+
+// Expose deterministic telemetry hook for automated verification
+window.__SUNDIAL_DEBUG__ = {
+  getState: () => ({
+    started: gameStarted,
+    showcaseView,
+    mode: physics.state.mode,
+    player: { ...physics.state },
+    alignedRelays: quest.getAlignedCount(),
+    collectedShards: quest.getCollectedShardsCount(),
+    discoveredCairns: quest.getDiscoveredCairnsCount(),
+    activeTarget: quest.getActiveTarget(physics.state)?.id,
+    selectedRoute: routeNav.getSelectedSlot(),
+    timePreset: sky.getPreset().name,
+    atlasOpen: atlas.isOpen(),
+  }),
+  beginExpedition,
+};
+
+// 5. Main Real-Time 3D Frame Loop
+let lastTime = performance.now();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+  lastTime = now;
+  elapsed += dt;
+
+  input.updateKeyboardOrbit(dt);
+  const wind = sky.getWindVector();
+
+  if (gameStarted && !atlas.isOpen() && !showcaseView) {
+    physics.updatePhysics(dt, input.state, cameraDirector.getYaw(), wind, windskiff);
+  } else {
+    windskiff.root.position.set(physics.state.skiffX, 0.36, physics.state.skiffZ);
+    windskiff.root.rotation.y = physics.state.skiffYaw;
+    windskiff.updateSkiffVisuals(elapsed, physics.state.skiffSpeed, physics.state.turnRate);
+    if (physics.state.mode === 'skiff') {
+      windskiff.root.updateMatrixWorld(true);
+      windskiff.getHelmWorldPosition(helmTmp);
+      physics.state.x = helmTmp.x;
+      physics.state.y = helmTmp.y;
+      physics.state.z = helmTmp.z;
+    }
+  }
+
+  explorer.updateAnimation(elapsed, physics.state);
+  quest.updateDiscovery(dt, physics.state);
+
+  const activeTarget = quest.getActiveTarget(physics.state);
+  routeNav.evaluateThreeRoutes(physics.state, activeTarget);
+  routeNav.updateRouteMotes(elapsed, physics.state, activeTarget);
+
+  monuments.updateMonuments(elapsed);
+  foliage.updateFoliage(elapsed);
+  livingWorld.updateLivingWorld(elapsed);
+
+  sky.updateDayNightAndWeather(dt, elapsed, physics.state);
+  ocean.updateOceanUniforms(elapsed, sky.sunDir, sky.getPreset());
+  cameraDirector.updateCamera(dt, physics.state);
+  audio.updateAmbience(physics.state);
+
+  const targetDistrict =
+    (activeTarget &&
+      LANDMARK_DISTRICTS.find((d) => d.id === (activeTarget.id || activeTarget.districtId))) ||
+    LANDMARK_DISTRICTS[2];
+
+  const hudState = {
+    stats: {
+      relaysAligned: quest.getAlignedCount(),
+      relaysTotal: monuments.relays.length,
+      shardsCollected: quest.getCollectedShardsCount(),
+      shardsTotal: foliage.shards.length,
+      cairnsDiscovered: quest.getDiscoveredCairnsCount(),
+      cairnsTotal: monuments.cairns.length,
+    },
+    wind,
+    timePresetName: sky.getPreset().name,
+    player: {
+      ...physics.state,
+      speed: physics.state.horizontalSpeed ?? 0,
+    },
+    boat: {
+      x: physics.state.skiffX,
+      z: physics.state.skiffZ,
+      yaw: physics.state.skiffYaw,
+    },
+    targetDistrict,
+    routes: routeNav.getRoutes(),
+    activeRouteIndex: routeNav.getSelectedSlot(),
+    logEntries: quest.getLogs(),
+    toast: quest.getToast(),
+    contextPrompt: quest.getNearestInteractable(physics.state),
+    relays: monuments.relays,
+    shards: foliage.shards,
+    atlasOpen: atlas.isOpen(),
+  };
+
+  hud.updateHud(hudState);
+  atlas.renderMaps(hudState);
+  postProcessor.renderFrame(scene, camera);
+}
+
+requestAnimationFrame(animate);
