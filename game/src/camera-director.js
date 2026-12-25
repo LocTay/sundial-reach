@@ -54,7 +54,7 @@ export function createCameraDirector(camera, initialYaw = 0) {
     showcase = null;
   }
 
-  function updateCamera(dt, playerState) {
+  function updateCamera(dt, playerState, isBoosting = false) {
     if (showcase) {
       camera.position.copy(showcase.pos);
       camera.lookAt(showcase.look);
@@ -89,6 +89,9 @@ export function createCameraDirector(camera, initialYaw = 0) {
       targetFov = 58;
     } else if (playerState.horizontalSpeed > 18) {
       targetFov = 56.5;
+    }
+    if (isBoosting) {
+      targetFov += 7.0;
     }
 
     const horizDist = Math.cos(orbitPitch) * dist;

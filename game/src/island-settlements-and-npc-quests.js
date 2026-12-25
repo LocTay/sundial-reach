@@ -96,32 +96,66 @@ export function createIslandKeepersAndCommissions(scene, pbr) {
   const markerMat = new THREE.MeshBasicMaterial({ color: 0xffe58a });
   const doneMat = new THREE.MeshBasicMaterial({ color: 0x64f0a8 });
 
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf4e8d2, roughness: 0.72 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4324, roughness: 0.78 });
+  const glowLampMat = new THREE.MeshBasicMaterial({ color: 0xffd77d });
+
   const keepers = ARCHIPELAGO_KEEPERS.map((cfg, idx) => {
     const npc = new THREE.Group();
     const y = Math.max(1.2, sampleContinentalHeight(cfg.x, cfg.z));
     npc.position.set(cfg.x, y, cfg.z);
     npc.rotation.y = cfg.yaw;
 
-    const robeMat = new THREE.MeshStandardMaterial({ color: cfg.cloakColor, roughness: 0.72 });
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 1.25, 10), robeMat);
-    skirt.position.y = 0.65;
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.26, 0.62, 10), robeMat);
-    torso.position.y = 1.42;
-    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 6, 12), goldMat);
+    const robeMat = new THREE.MeshStandardMaterial({ color: cfg.cloakColor, roughness: 0.70, side: THREE.DoubleSide });
+    // Articulated Stylized Mediterranean Archipelago Keeper (layered coat, cream tunic, shoulder shawl, arms & brass harbor lantern!)
+    const boots = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.38, 10), woodMat);
+    boots.position.y = 0.20;
+    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.44, 1.02, 12), robeMat);
+    coat.position.y = 0.78;
+    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.25, 0.56, 10), creamMat);
+    tunic.position.y = 1.46;
+    const shawl = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.42, 12, 1, true), robeMat);
+    shawl.position.y = 1.62;
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 6, 14), goldMat);
     sash.rotation.x = Math.PI / 2;
-    sash.position.y = 1.15;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), skinMat);
+    sash.position.y = 1.24;
+
+    // Articulated Arms + Handheld Brass Maritime Lantern Staff
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.56, 8), robeMat);
+    leftArm.position.set(0.36, 1.38, 0.06);
+    leftArm.rotation.z = 0.22;
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.56, 8), robeMat);
+    rightArm.position.set(-0.36, 1.42, 0.14);
+    rightArm.rotation.x = -0.45;
+    rightArm.rotation.z = -0.18;
+
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 2.05, 6), woodMat);
+    staff.position.set(-0.44, 1.05, 0.30);
+    const lampCap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.12, 6), goldMat);
+    lampCap.position.set(-0.44, 2.02, 0.30);
+    const lampGlow = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), glowLampMat);
+    lampGlow.position.set(-0.44, 1.90, 0.30);
+
+    // Sculpted Head + Wide-Brim Nautical/Scholar Hat with Gilded Band
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), skinMat);
     head.position.y = 1.92;
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.24, 12), robeMat);
-    hat.position.y = 2.14;
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.05, 16), robeMat);
+    hatBrim.position.y = 2.05;
+    hatBrim.rotation.x = -0.08;
+    const hatDome = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), robeMat);
+    hatDome.position.y = 2.06;
+    const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.028, 6, 14), goldMat);
+    hatBand.rotation.x = Math.PI / 2 - 0.08;
+    hatBand.position.y = 2.08;
 
-    // Floating Quest / Chronicle Diamond hovering above Keeper
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), markerMat.clone());
-    beacon.position.y = 2.85;
+    // Refined Floating Chronicle Diamond hovering above Keeper
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), markerMat.clone());
+    beacon.scale.set(0.82, 1.35, 0.82);
+    beacon.position.y = 2.82;
 
-    npc.add(skirt, torso, sash, head, hat, beacon);
+    npc.add(boots, coat, tunic, shawl, sash, leftArm, rightArm, staff, lampCap, lampGlow, head, hatBrim, hatDome, hatBand, beacon);
     npc.traverse((o) => {
-      if (o.isMesh && o !== beacon) o.castShadow = true;
+      if (o.isMesh && o !== beacon && o !== lampGlow) o.castShadow = true;
     });
     group.add(npc);
 
@@ -195,5 +229,10 @@ export function createIslandKeepersAndCommissions(scene, pbr) {
     getActiveDialogue: () => activeDialogue,
     getCompletedCount: () => keepers.filter((k) => k.completed).length,
     getTotalCount: () => keepers.length,
+    getUnlockedUpgrades: () => ({
+      skiffSpeedMult: keepers[0]?.completed ? 1.15 : 1.0,
+      sailReachMult: keepers[1]?.completed ? 1.15 : 1.0,
+      gliderLiftMult: keepers[3]?.completed ? 1.20 : 1.0,
+    }),
   };
 }

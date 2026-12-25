@@ -151,11 +151,12 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
       });
     }
 
-    // Cartographer Log
-    const logSig = logEntries.map((l) => `${l.title}:${l.tag}`).join('|');
+    // Cartographer Log (show concise top 3 entries so the right-side archipelago vista breathes!)
+    const visibleLogs = logEntries.slice(0, 3);
+    const logSig = visibleLogs.map((l) => `${l.title}:${l.tag}`).join('|');
     if (logEntriesEl && logSig !== lastLogSig) {
       lastLogSig = logSig;
-      logEntriesEl.innerHTML = logEntries
+      logEntriesEl.innerHTML = visibleLogs
         .map(
           (l) => `
         <div class="log-row">
@@ -225,13 +226,13 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
       const sx = (projVec.x * 0.5 + 0.5) * vw;
       const sy = (-projVec.y * 0.5 + 0.5) * vh;
 
-      // Safe-zone check so 3D world pins NEVER collide with Top Bar, Top-Left Banner, Right Dock, or Bottom-Left Minimap!
-      const inTopBar = sy < 66;
-      const inBottomBar = sy > vh - 46;
-      const inLeftBanner = sx < 435 && sy < (toast.visible ? 195 : 142);
-      const inRightDock = sx > vw - 335 && sy < 450;
-      const inMinimap = sx < 310 && sy > vh - 220;
-      const outOfHorizontal = sx < 80 || sx > vw - 80;
+      // Safe-zone check so 3D world pins NEVER collide with Top Bar, Top-Left Pill, Right Dock, or Bottom-Left Minimap!
+      const inTopBar = sy < 62;
+      const inBottomBar = sy > vh - 42;
+      const inLeftBanner = sx < 425 && sy < (toast.visible ? 166 : 108);
+      const inRightDock = sx > vw - 290 && sy < 375;
+      const inMinimap = sx < 268 && sy > vh - 205;
+      const outOfHorizontal = sx < 76 || sx > vw - 76;
 
       if (inTopBar || inBottomBar || inLeftBanner || inRightDock || inMinimap || outOfHorizontal) {
         el.style.opacity = '0';

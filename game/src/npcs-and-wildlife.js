@@ -145,28 +145,41 @@ export function createLivingWorldActors(scene, pbr) {
   });
 
   // ---------------------------------------------------------------------------
-  // 4. SOARING FLOCKS OF FLAPPING WHITE SEAGULLS
+  // 4. SOARING FLOCKS OF SCULPTED SUNLIT WHITE SEAGULLS
   // ---------------------------------------------------------------------------
   const gulls = [];
-  const gullMat = new THREE.MeshStandardMaterial({ color: 0xfbfcff, roughness: 0.5, side: THREE.DoubleSide });
+  const gullMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: new THREE.Color(0x4a5460),
+    emissiveIntensity: 0.45,
+    roughness: 0.45,
+    side: THREE.DoubleSide,
+  });
   const gullCenters = [
-    { cx: -165, cz: 145, y: 26, r: 34 },
-    { cx: 245, cz: 205, y: 34, r: 38 },
-    { cx: 275, cz: -175, y: 48, r: 42 },
-    { cx: 0, cz: -15, y: 62, r: 36 },
+    { cx: -115, cz: 98, y: 38, r: 32 },
+    { cx: 245, cz: 205, y: 36, r: 38 },
+    { cx: 275, cz: -175, y: 50, r: 42 },
+    { cx: 0, cz: -15, y: 64, r: 36 },
   ];
+
+  // Swept curved seagull wing geometry
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0.14);
+  wingShape.quadraticCurveTo(0.42, 0.22, 0.96, -0.06);
+  wingShape.quadraticCurveTo(0.45, -0.04, 0, -0.14);
+  wingShape.closePath();
+  const wingGeoL = new THREE.ShapeGeometry(wingShape);
+  wingGeoL.rotateX(-Math.PI / 2);
+  const wingGeoR = wingGeoL.clone();
+  wingGeoR.scale(-1, 1, 1);
 
   gullCenters.forEach((gc, cIdx) => {
     for (let b = 0; b < 5; b++) {
       const bird = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.78, 5), gullMat);
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.72, 5), gullMat);
       body.rotation.x = Math.PI / 2;
-      const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.28), gullMat);
-      wingL.rotation.x = -Math.PI / 2;
-      wingL.position.x = 0.48;
-      const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.28), gullMat);
-      wingR.rotation.x = -Math.PI / 2;
-      wingR.position.x = -0.48;
+      const wingL = new THREE.Mesh(wingGeoL, gullMat);
+      const wingR = new THREE.Mesh(wingGeoR, gullMat);
       bird.add(body, wingL, wingR);
       group.add(bird);
       gulls.push({
@@ -175,13 +188,138 @@ export function createLivingWorldActors(scene, pbr) {
         wingR,
         cx: gc.cx,
         cz: gc.cz,
-        baseY: gc.y + b * 2.4,
+        baseY: gc.y + b * 2.6,
         r: gc.r + (b - 2) * 5,
-        speed: 0.42 + (b % 3) * 0.08,
+        speed: 0.40 + (b % 3) * 0.07,
         phase: cIdx * 1.7 + b * 1.25,
       });
     }
   });
+
+  // ---------------------------------------------------------------------------
+  // 5. BREACHING SPINNER DOLPHIN PODS, GLIDING REEF MANTA RAYS & HARBOR LANTERN BOATS
+  // ---------------------------------------------------------------------------
+  const dolphins = [];
+  const dolphinMat = new THREE.MeshStandardMaterial({
+    color: 0x3b6e8c,
+    roughness: 0.28,
+    metalness: 0.14,
+    envMap: pbr.envMap,
+  });
+  const dolphinBellyMat = new THREE.MeshStandardMaterial({ color: 0xd9eef7, roughness: 0.35 });
+  const splashRingMat = new THREE.MeshBasicMaterial({
+    color: 0xe8fdff,
+    transparent: true,
+    opacity: 0.55,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  // Placed right along scenic Windskiff Coral Sea-Arch lane (visible in 2-skiff!) & Harbor Bay!
+  const dolphinSpecs = [
+    { cx: 112, cz: 222, r: 16, speed: 0.55, phase: 0.35, jumpSpeed: 2.1 },
+    { cx: 116, cz: 218, r: 14, speed: 0.55, phase: 0.95, jumpSpeed: 2.1 },
+    { cx: 152, cz: 196, r: 22, speed: -0.45, phase: 2.0, jumpSpeed: 1.9 },
+    { cx: -128, cz: 138, r: 20, speed: 0.42, phase: 1.4, jumpSpeed: 1.8 },
+  ];
+
+  for (const ds of dolphinSpecs) {
+    const holder = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), dolphinMat);
+    body.scale.set(0.75, 0.85, 2.9);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.40, 8, 6), dolphinBellyMat);
+    belly.scale.set(0.66, 0.52, 2.4);
+    belly.position.y = -0.14;
+    const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), dolphinMat);
+    dorsal.position.set(0, 0.42, -0.15);
+    dorsal.rotation.x = -0.35;
+    const fluke = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.42), dolphinMat);
+    fluke.position.set(0, 0.0, -1.35);
+    holder.add(body, belly, dorsal, fluke);
+
+    const splash = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.35, 16), splashRingMat.clone());
+    splash.rotation.x = -Math.PI / 2;
+    group.add(holder, splash);
+    dolphins.push({ ...ds, mesh: holder, splash });
+  }
+
+  // Giant Translucent Reef Manta Rays gliding gracefully beneath crystal-clear turquoise shoals!
+  const mantas = [];
+  const mantaMat = new THREE.MeshBasicMaterial({
+    color: 0x165e78,
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const mantaSpots = [
+    { cx: 144, cz: 214, r: 18, speed: 0.24, phase: 0.4 },
+    { cx: 65, cz: 268, r: 22, speed: -0.20, phase: 2.3 },
+    { cx: -145, cz: 108, r: 16, speed: 0.22, phase: 4.1 },
+  ];
+  for (const ms of mantaSpots) {
+    const manta = new THREE.Group();
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 1.3);
+    wingShape.lineTo(2.4, -0.1);
+    wingShape.lineTo(0.35, -1.2);
+    wingShape.lineTo(0, -2.9);
+    wingShape.lineTo(-0.35, -1.2);
+    wingShape.lineTo(-2.4, -0.1);
+    wingShape.closePath();
+    const wingGeo = new THREE.ShapeGeometry(wingShape);
+    wingGeo.rotateX(-Math.PI / 2);
+    const bodyMesh = new THREE.Mesh(wingGeo, mantaMat);
+    manta.add(bodyMesh);
+    group.add(manta);
+    mantas.push({ ...ms, mesh: manta });
+  }
+
+  // Drifting Wooden Harbor Lantern Boats bobbing warmly inside Lantern Harbor Cove!
+  const lanternBoats = [];
+  const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+  const harborBoatCoords = [
+    { x: -158, z: 128, yaw: 0.6, phase: 0.2 },
+    { x: -136, z: 152, yaw: -0.9, phase: 1.9 },
+    { x: -194, z: 120, yaw: 1.4, phase: 3.4 },
+  ];
+  for (const hb of harborBoatCoords) {
+    const skiff = new THREE.Group();
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.6, 7), hullMat);
+    h.rotation.x = Math.PI / 2;
+    h.scale.set(1.0, 0.46, 1.0);
+    h.position.y = 0.22;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.5, 6), hullMat);
+    pole.position.set(0, 0.95, 1.15);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 8), lampGlowMat);
+    orb.position.set(0, 1.72, 1.15);
+    skiff.add(h, pole, orb);
+    skiff.position.set(hb.x, 0.12, hb.z);
+    skiff.rotation.y = hb.yaw;
+    group.add(skiff);
+    lanternBoats.push({ ...hb, mesh: skiff });
+  }
+
+  // Drifting Sunlit Golden Pollen & Sea-Spray Atmospheric Motes
+  const moteCount = 160;
+  const motePos = new Float32Array(moteCount * 3);
+  for (let i = 0; i < moteCount; i++) {
+    motePos[i * 3] = ((i * 97) % 720) - 360;
+    motePos[i * 3 + 1] = 4 + ((i * 37) % 52);
+    motePos[i * 3 + 2] = ((i * 151) % 720) - 360;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const moteMat = new THREE.PointsMaterial({
+    color: 0xffe9a8,
+    size: 0.72,
+    transparent: true,
+    opacity: 0.56,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const moteCloud = new THREE.Points(moteGeo, moteMat);
+  group.add(moteCloud);
 
   scene.add(group);
 
@@ -238,6 +376,48 @@ export function createLivingWorldActors(scene, pbr) {
         g.wingL.rotation.y = flap;
         g.wingR.rotation.y = -flap;
       }
+
+      // Animate Breaching Dolphins arcing gracefully above & below wave crests!
+      for (const d of dolphins) {
+        const a = elapsed * d.speed + d.phase;
+        const dx = d.cx + Math.cos(a) * d.r;
+        const dz = d.cz + Math.sin(a) * d.r;
+        const jumpWave = Math.sin(elapsed * d.jumpSpeed + d.phase * 2.2);
+        const dy = -0.35 + jumpWave * 2.35;
+        d.mesh.position.set(dx, dy, dz);
+        const dirX = -Math.sin(a) * Math.sign(d.speed);
+        const dirZ = Math.cos(a) * Math.sign(d.speed);
+        d.mesh.rotation.y = Math.atan2(dirX, dirZ);
+        d.mesh.rotation.x = -Math.cos(elapsed * d.jumpSpeed + d.phase * 2.2) * 0.58;
+        d.mesh.visible = dy > -1.35;
+
+        const splashPhase = 1.0 - Math.min(1, Math.abs(dy) / 1.4);
+        d.splash.visible = splashPhase > 0.08;
+        d.splash.position.set(dx, 0.22, dz);
+        const sc = 0.75 + (1.0 - splashPhase) * 1.4;
+        d.splash.scale.setScalar(sc);
+        d.splash.material.opacity = splashPhase * 0.58;
+      }
+
+      // Animate Gliding Reef Manta Rays beneath crystal turquoise shallows
+      for (const m of mantas) {
+        const a = elapsed * m.speed + m.phase;
+        const mx = m.cx + Math.cos(a) * m.r;
+        const mz = m.cz + Math.sin(a) * m.r;
+        m.mesh.position.set(mx, -0.55 + Math.sin(elapsed * 1.4 + m.phase) * 0.16, mz);
+        m.mesh.rotation.y = Math.atan2(-Math.sin(a) * Math.sign(m.speed), Math.cos(a) * Math.sign(m.speed));
+        m.mesh.rotation.z = Math.sin(elapsed * 2.4 + m.phase) * 0.14;
+      }
+
+      // Gentle Harbor Lantern Boat bobbing
+      for (const hb of lanternBoats) {
+        hb.mesh.position.y = 0.14 + Math.sin(elapsed * 1.6 + hb.phase) * 0.12;
+        hb.mesh.rotation.z = Math.sin(elapsed * 1.3 + hb.phase) * 0.06;
+      }
+
+      // Gentle golden sun-pollen drift
+      moteCloud.rotation.y = elapsed * 0.012;
+      moteCloud.position.y = Math.sin(elapsed * 0.6) * 1.2;
     },
   };
 }

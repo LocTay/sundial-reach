@@ -227,27 +227,33 @@ export function getTerrainBiomeColor(x, z, y, slope) {
   }
 
   const { landmark, distance } = getNearestDistrict(x, z);
-  const steep = smoothstep(0.23, 0.54, slope);
+  const steep = smoothstep(0.21, 0.50, slope);
 
-  let baseR = 0.40; let baseG = 0.64; let baseB = 0.29;
-  let cliffR = 0.78; let cliffG = 0.69; let cliffB = 0.54;
+  // Sun-drenched Mediterranean olive-emerald hillsides with golden grass variation & warm limestone cliffs
+  let baseR = 0.43; let baseG = 0.62; let baseB = 0.28;
+  let cliffR = 0.84; let cliffG = 0.76; let cliffB = 0.62;
 
   if (landmark.id === 'amber-viaduct' && distance < 190) {
-    baseR = 0.82; baseG = 0.45; baseB = 0.26;
-    cliffR = 0.72; cliffG = 0.32; cliffB = 0.20;
+    baseR = 0.80; baseG = 0.48; baseB = 0.28;
+    cliffR = 0.76; cliffG = 0.40; cliffB = 0.25;
   } else if (landmark.id === 'pine-observatory' && distance < 210) {
-    baseR = 0.24; baseG = 0.52; baseB = 0.31;
-    cliffR = 0.58; cliffG = 0.60; cliffB = 0.58;
+    baseR = 0.27; baseG = 0.50; baseB = 0.32;
+    cliffR = 0.64; cliffG = 0.66; cliffB = 0.64;
   } else if (landmark.id === 'saltglass-ridge' && distance < 175) {
-    baseR = 0.76; baseG = 0.69; baseB = 0.33;
-    cliffR = 0.87; cliffG = 0.81; cliffB = 0.69;
+    baseR = 0.78; baseG = 0.70; baseB = 0.35;
+    cliffR = 0.89; cliffG = 0.83; cliffB = 0.70;
   }
 
-  const patch = fbm2D(x * 0.032, z * 0.032, 2) * 0.08;
+  // Natural painterly meadow mottling: sun-warmed golden grass patches + occasional Mediterranean lavender scrub
+  const patch = fbm2D(x * 0.028, z * 0.028, 3);
+  const warmMeadow = smoothstep(0.08, 0.45, patch) * 0.14;
+  const r = baseR + patch * 0.06 + warmMeadow;
+  const g = baseG + patch * 0.05 + warmMeadow * 0.55;
+  const b = baseB + patch * 0.03 - warmMeadow * 0.15;
   return color.setRGB(
-    (baseR + patch) * (1 - steep) + cliffR * steep,
-    (baseG + patch * 0.85) * (1 - steep) + cliffG * steep,
-    (baseB + patch * 0.5) * (1 - steep) + cliffB * steep
+    r * (1 - steep) + cliffR * steep,
+    g * (1 - steep) + cliffG * steep,
+    b * (1 - steep) + cliffB * steep
   );
 }
 
@@ -344,15 +350,17 @@ export function buildErodedTerrainMesh(pbr) {
                        + texture2D(uCliffTex, vWorldP.xz * 0.042).rgb * bw.y
                        + texture2D(uCliffTex, vWorldP.xy * 0.042).rgb * bw.z;
 
-         vec3 cobbleTex = texture2D(uCobbleTex, vWorldP.xz * 0.16).rgb;
+         vec3 cobbleTex = texture2D(uCobbleTex, vWorldP.xz * 0.22).rgb;
          float snowZone = smoothstep(58.0, 74.0, vWorldP.y);
-         // Sunlit painterly rolling hills + crisp stratified cliff ledges + cobble causeways
-         vec3 surf = mix(grassTex * 1.48, cliffTex * 1.32, vMasks.y);
-         surf = mix(surf, cobbleTex * 1.30, vMasks.x);
-         surf = mix(surf, vec3(1.05), snowZone * 0.88);
+         // Sunlit painterly rolling hills + luminous stratified limestone ledges + travertine flagstone causeways
+         vec3 surf = mix(grassTex * 1.42, cliffTex * 1.18, vMasks.y);
+         surf = mix(surf, cobbleTex * 1.16, vMasks.x);
+         surf = mix(surf, vec3(1.06), snowZone * 0.88);
 
-         float cloudDapple = 0.90 + 0.14 * sin(vWorldP.x * 0.012 + vWorldP.z * 0.010) * cos(vWorldP.z * 0.009);
-         diffuseColor.rgb *= surf * cloudDapple;`
+         // Warm sunlit slope rim boost + organic cloud shadow dapple across hills
+         float sunSlope = clamp(vWorldN.y * 0.6 + vWorldN.x * 0.25 + vWorldN.z * 0.15, 0.72, 1.12);
+         float cloudDapple = 0.92 + 0.11 * sin(vWorldP.x * 0.011 + vWorldP.z * 0.009) * cos(vWorldP.z * 0.008);
+         diffuseColor.rgb *= surf * cloudDapple * sunSlope;`
       )
       .replace(
         '#include <roughnessmap_fragment>',

@@ -20,92 +20,135 @@ export function createGullWingGlider(pbr) {
     envMap: pbr.envMap,
   });
   const wingFabricMat = new THREE.MeshStandardMaterial({
-    color: 0xfff3da,
+    color: 0xfff4de,
     map: pbr.sail.map,
     bumpMap: pbr.sail.bumpMap,
-    bumpScale: 0.25,
-    roughness: 0.68,
+    bumpScale: 0.22,
+    roughness: 0.62,
+    emissive: new THREE.Color(0x5a3c16),
+    emissiveIntensity: 0.22, // sunlit warm translucent linen glow!
     side: THREE.DoubleSide,
   });
   const crimsonTrimMat = new THREE.MeshStandardMaterial({
-    color: 0xc93b2e,
-    roughness: 0.6,
+    color: 0xc84032,
+    roughness: 0.58,
+    emissive: new THREE.Color(0x4a120a),
+    emissiveIntensity: 0.16,
     side: THREE.DoubleSide,
   });
 
+  // Custom GLSL Soft Feathered Vortex Ribbon Shader (smoothly fades to 0 alpha at tips & edges — ZERO stiff toothpick bars!)
+  const vortexUniforms = { uTime: { value: 0 } };
+  const vortexMat = new THREE.ShaderMaterial({
+    uniforms: vortexUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        // Graceful undulating aerodynamic trailing vortex wave
+        float trail = 1.0 - uv.y;
+        p.x += sin(trail * 6.5 - uTime * 8.0) * 0.22 * trail;
+        p.y += cos(trail * 5.0 - uTime * 7.2) * 0.16 * trail;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      void main() {
+        float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
+        float softWidth = smoothstep(0.0, 0.85, across);
+        float trailFade = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+        vec3 col = mix(vec3(1.0, 0.86, 0.56), vec3(1.0, 0.98, 0.90), softWidth);
+        gl_FragColor = vec4(col, softWidth * trailFade * 0.42);
+      }
+    `,
+  });
+
   // Central keel & brass sun-fin (+Z = forward nose, -Z = tail!)
-  const keel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 8), sparMat);
+  const keel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.95, 8), sparMat);
   keel.rotation.x = Math.PI / 2;
   keel.position.z = -0.15;
   glider.add(keel);
 
-  const noseFin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.45, 6), brassMat);
+  const noseFin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 6), brassMat);
   noseFin.rotation.x = Math.PI / 2;
-  noseFin.position.z = 1.42;
+  noseFin.position.z = 1.44;
   glider.add(noseFin);
 
-  // Sculpted Da Vinci Gull-Wing Left & Right Panels (anhedral inner arch + dihedral outer sweep)
+  // Sculpted Cambered Da Vinci / Miyazaki Gull-Wing Left & Right Airfoils
   const wingPanels = [];
   for (const side of [-1, 1]) {
     const innerPivot = new THREE.Group();
     innerPivot.position.set(side * 0.12, 0, 0.35);
     innerPivot.rotation.z = side * 0.16;
 
-    const innerSpar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.15, 6), sparMat);
+    const innerSpar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 2.25, 6), sparMat);
     innerSpar.rotation.z = Math.PI / 2;
-    innerSpar.position.set(side * 1.05, 0, 0.22);
+    innerSpar.position.set(side * 1.1, 0.03, 0.24);
     innerPivot.add(innerSpar);
 
-    // Tapered inner wing sail
-    const innerShape = new THREE.Shape();
-    innerShape.moveTo(0, 0.45);
-    innerShape.lineTo(side * 2.1, 0.18);
-    innerShape.lineTo(side * 2.0, -1.05);
-    innerShape.lineTo(0, -1.35);
-    innerShape.closePath();
-    const innerGeo = new THREE.ShapeGeometry(innerShape);
+    // Sculpted 3D cambered inner airfoil canvas (curved camber lift + scalloped trailing edge!)
+    const innerGeo = new THREE.PlaneGeometry(2.2, 1.75, 8, 6);
     innerGeo.rotateX(-Math.PI / 2);
+    const ip = innerGeo.attributes.position;
+    for (let i = 0; i < ip.count; i++) {
+      const u = THREE.MathUtils.clamp((ip.getX(i) + 1.1) / 2.2, 0, 1); // 0 = root, 1 = mid-joint
+      const v = THREE.MathUtils.clamp((ip.getZ(i) + 0.875) / 1.75, 0, 1); // 0 = trailing, 1 = leading
+      const x = side * u * 2.15;
+      const scallop = Math.sin(u * Math.PI * 3.0) * 0.08 * (1 - v);
+      const leadZ = 0.45 - u * 0.26;
+      const trailZ = -1.28 + u * 0.24 + scallop;
+      const z = trailZ + v * (leadZ - trailZ);
+      const camber = Math.sin(v * Math.PI) * 0.16 + Math.sin(u * Math.PI) * 0.05;
+      ip.setXYZ(i, x, camber, z);
+    }
+    innerGeo.computeVertexNormals();
     const innerWing = new THREE.Mesh(innerGeo, wingFabricMat);
     innerWing.castShadow = true;
     innerPivot.add(innerWing);
 
-    // Wooden ribs
+    // Curved bamboo battens
     for (let r = 1; r <= 3; r++) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.35 - r * 0.12), sparMat);
-      rib.position.set(side * r * 0.56, 0.02, -0.35);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 1.38 - r * 0.1), sparMat);
+      rib.position.set(side * r * 0.56, 0.09, -0.35);
       innerPivot.add(rib);
     }
 
-    // Swept outer gull wingtip + trailing air-stream ribbon
+    // Swept cambered outer gull wingtip + feathered trailing vortex ribbon!
     const outerPivot = new THREE.Group();
-    outerPivot.position.set(side * 2.08, 0, 0.12);
-    outerPivot.rotation.z = -side * 0.28;
+    outerPivot.position.set(side * 2.12, 0.03, 0.12);
+    outerPivot.rotation.z = -side * 0.24;
 
-    const outerShape = new THREE.Shape();
-    outerShape.moveTo(0, 0.08);
-    outerShape.lineTo(side * 1.75, -0.58);
-    outerShape.lineTo(side * 1.45, -1.28);
-    outerShape.lineTo(0, -1.12);
-    outerShape.closePath();
-    const outerGeo = new THREE.ShapeGeometry(outerShape);
+    const outerGeo = new THREE.PlaneGeometry(1.85, 1.35, 6, 5);
     outerGeo.rotateX(-Math.PI / 2);
+    const op = outerGeo.attributes.position;
+    for (let i = 0; i < op.count; i++) {
+      const u = THREE.MathUtils.clamp((op.getX(i) + 0.925) / 1.85, 0, 1);
+      const v = THREE.MathUtils.clamp((op.getZ(i) + 0.675) / 1.35, 0, 1);
+      const x = side * u * 1.82;
+      const chord = 1.0 - Math.pow(u, 1.35) * 0.68;
+      const leadZ = 0.08 - u * 0.68;
+      const trailZ = leadZ - 1.22 * chord;
+      const z = trailZ + v * (leadZ - trailZ);
+      const camber = Math.sin(v * Math.PI) * 0.11 * (1 - u * 0.5) + u * u * 0.14; // graceful upturned bird wingtip!
+      op.setXYZ(i, x, camber, z);
+    }
+    outerGeo.computeVertexNormals();
     const outerWing = new THREE.Mesh(outerGeo, crimsonTrimMat);
     outerWing.castShadow = true;
     outerPivot.add(outerWing);
 
-    const ribbon = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.12, 2.1, 1, 4),
-      new THREE.MeshBasicMaterial({
-        color: 0xffe69c,
-        transparent: true,
-        opacity: 0.44,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      })
-    );
-    ribbon.rotation.x = Math.PI / 2;
-    ribbon.position.set(side * 1.62, -0.02, -2.05);
+    // Soft curved glowing wingtip vortex wisp (completely replaces stiff flat bar!)
+    const ribbonGeo = new THREE.PlaneGeometry(0.28, 3.2, 2, 10);
+    ribbonGeo.rotateX(-Math.PI / 2);
+    const ribbon = new THREE.Mesh(ribbonGeo, vortexMat);
+    ribbon.position.set(side * 1.78, 0.14, -2.35);
     outerPivot.add(ribbon);
 
     innerPivot.add(outerPivot);
@@ -113,24 +156,31 @@ export function createGullWingGlider(pbr) {
     wingPanels.push({ innerPivot, outerPivot, ribbon, side });
   }
 
-  // V-Tail Stabilizer
+  // Swept Gull V-Tail Stabilizer with Brass Center Finial
   for (const side of [-1, 1]) {
-    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.95), crimsonTrimMat);
-    tail.rotation.x = -Math.PI / 2;
-    tail.rotation.y = side * 0.32;
-    tail.rotation.z = side * 0.25;
-    tail.position.set(side * 0.44, 0.12, -1.55);
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0, 0.35);
+    tailShape.lineTo(side * 0.92, -0.18);
+    tailShape.lineTo(side * 0.68, -0.58);
+    tailShape.lineTo(0, -0.45);
+    tailShape.closePath();
+    const tailGeo = new THREE.ShapeGeometry(tailShape);
+    tailGeo.rotateX(-Math.PI / 2);
+    const tail = new THREE.Mesh(tailGeo, crimsonTrimMat);
+    tail.rotation.z = side * 0.24;
+    tail.position.set(side * 0.04, 0.10, -1.45);
     glider.add(tail);
   }
 
-  // Handbar trapeze below keel
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6), brassMat);
+  // Handbar trapeze & brass rigging wires below keel
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.15, 6), brassMat);
   bar.rotation.z = Math.PI / 2;
   bar.position.set(0, -0.62, 0.22);
   glider.add(bar);
 
   glider.visible = false;
   glider.userData.wingPanels = wingPanels;
+  glider.userData.vortexUniforms = vortexUniforms;
   return glider;
 }
 
@@ -174,19 +224,29 @@ export function createArticulatedExplorer(scene, pbr) {
   mantle.position.y = 1.62;
   bodyRig.add(chest, coatSkirt, belt, buckle, mantle);
 
-  // Head + Broad Explorer Straw Sun-Hat with Crimson Band
+  // Head + Gently Curved Woven Mediterranean Straw Sun-Hat with Crimson Band & Trailing Ribbons
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 1.94, 0.02);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), skinMat);
-  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.05, 16), strawMat);
-  hatBrim.position.y = 0.14;
-  hatBrim.rotation.x = -0.1;
-  const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.22, 14), strawMat);
-  hatCrown.position.y = 0.25;
-  hatCrown.rotation.x = -0.1;
-  const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.285, 0.07, 14), mantleMat);
-  hatBand.position.y = 0.18;
-  hatBand.rotation.x = -0.1;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skinMat);
+  const brimGeo = new THREE.CylinderGeometry(0.56, 0.60, 0.045, 20);
+  const bp = brimGeo.attributes.position;
+  for (let i = 0; i < bp.count; i++) {
+    const bx = bp.getX(i);
+    const bz = bp.getZ(i);
+    const r2 = bx * bx + bz * bz;
+    // Soft sunhat wave dip along sides & front
+    bp.setY(i, bp.getY(i) - r2 * 0.16 + Math.cos(Math.atan2(bz, bx) * 2.0) * 0.035 * r2);
+  }
+  brimGeo.computeVertexNormals();
+  const hatBrim = new THREE.Mesh(brimGeo, strawMat);
+  hatBrim.position.y = 0.15;
+  hatBrim.rotation.x = -0.08;
+  const hatCrown = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), strawMat);
+  hatCrown.position.y = 0.16;
+  hatCrown.scale.set(1.0, 0.92, 1.0);
+  const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.032, 6, 16), mantleMat);
+  hatBand.rotation.x = Math.PI / 2 - 0.08;
+  hatBand.position.y = 0.17;
   headGroup.add(head, hatBrim, hatCrown, hatBand);
   bodyRig.add(headGroup);
 
@@ -338,9 +398,11 @@ export function createArticulatedExplorer(scene, pbr) {
         leftLeg.knee.rotation.x = 0.35;
         rightLeg.knee.rotation.x = 0.28;
 
+        if (glider.userData.vortexUniforms) {
+          glider.userData.vortexUniforms.uTime.value = elapsed;
+        }
         for (const wp of glider.userData.wingPanels) {
-          wp.outerPivot.rotation.z = -wp.side * (0.28 + Math.sin(elapsed * 4.5) * 0.03);
-          wp.ribbon.rotation.z = Math.sin(elapsed * 9.0 + wp.side) * 0.18;
+          wp.outerPivot.rotation.z = -wp.side * (0.24 + Math.sin(elapsed * 4.2) * 0.03);
         }
       } else if (mode === 'skiff') {
         // Hero stands confidently at the helm of the Windskiff!
@@ -567,44 +629,82 @@ export function createTrimaranWindskiff(scene, pbr, startCfg = { x: -164, z: 144
   hullGroup.add(pennant);
   hullGroup.add(sailPivot);
 
-  // Dynamic Multi-Ribbon V-Shape Foaming Water Wake & Outrigger Rooster-Tails trailing behind (-Z)!
-  const wakeGroup = new THREE.Group();
-  const wakeMat = new THREE.MeshBasicMaterial({
-    color: 0xf0fdff,
+  // Custom GLSL Animated Organic Foaming Sea-Wake V-Fan Shader (ZERO rigid paper-ruler rectangles!)
+  const wakeUniforms = {
+    uTime: { value: 0 },
+    uSpeed: { value: 0 },
+  };
+  const wakeShaderMat = new THREE.ShaderMaterial({
+    uniforms: wakeUniforms,
     transparent: true,
-    opacity: 0.72,
-    side: THREE.DoubleSide,
     depthWrite: false,
-  });
-  const sprayMat = new THREE.MeshBasicMaterial({
-    color: 0x8ef9f2,
-    transparent: true,
-    opacity: 0.56,
-    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  for (const side of [-1, 1]) {
-    const mainArm = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 13.5), wakeMat);
-    mainArm.rotation.x = -Math.PI / 2;
-    mainArm.rotation.z = side * 0.28;
-    mainArm.position.set(side * 2.1, 0.22, -7.2);
-    mainArm.renderOrder = 2;
-    wakeGroup.add(mainArm);
+    vertexShader: `
+      uniform float uTime;
+      uniform float uSpeed;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        // After rotateX(-PI/2): uv.y = 0 is at +Z (boat stern), uv.y = 1 is at -Z (far trailing wake)!
+        float dist = uv.y;
+        p.y += sin(dist * 10.0 - uTime * 7.5 + abs(uv.x - 0.5) * 8.0) * 0.12 * dist * uSpeed;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uSpeed;
+      varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      void main() {
+        // After rotateX(-PI/2): vUv.y = 0 at stern (+Z), 1 at far trailing tail (-Z)
+        float d = vUv.y;
+        float cx = abs(vUv.x - 0.5) * 2.0; // 0 = centerline, 1 = outer fan edge
 
-    // Outrigger pontoon foaming ribbons
-    const pontoonWake = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 10.5), sprayMat);
-    pontoonWake.rotation.x = -Math.PI / 2;
-    pontoonWake.rotation.z = side * 0.14;
-    pontoonWake.position.set(side * 3.35, 0.24, -6.4);
-    pontoonWake.renderOrder = 2;
-    wakeGroup.add(pontoonWake);
-  }
-  const centerWash = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 11.5), sprayMat);
-  centerWash.rotation.x = -Math.PI / 2;
-  centerWash.position.set(0, 0.20, -6.8);
-  centerWash.renderOrder = 2;
-  wakeGroup.add(centerWash);
+        // Expanding Kelvin V-wake arms + twin outrigger pontoon spray tracks!
+        float vArmCenter = 0.06 + d * 0.56;
+        float vArm = exp(-pow((cx - vArmCenter) / (0.065 + d * 0.11), 2.0));
+        float pontoonCenter = 0.36 + d * 0.34;
+        float pontoonArm = exp(-pow((cx - pontoonCenter) / (0.042 + d * 0.06), 2.0)) * 0.80;
+        float centerTurbulence = exp(-pow(cx / (0.12 + d * 0.18), 2.0)) * 0.52;
+
+        // Scrolling bubbly foam & lacy sea-spray breakup
+        float n1 = vnoise(vec2(vUv.x * 16.0, d * 16.0 - uTime * 5.2));
+        float n2 = vnoise(vec2(vUv.x * 32.0 + 4.3, d * 32.0 - uTime * 8.6));
+        float bubbles = n1 * 0.62 + n2 * 0.38;
+
+        float wakeShape = clamp(vArm + pontoonArm + centerTurbulence, 0.0, 1.0);
+        float foamMask = wakeShape * smoothstep(0.18, 0.68, bubbles + wakeShape * 0.42);
+
+        // Smooth fade at stern origin & trailing tail & lateral bounds (ZERO hard quad borders!)
+        float sternFade = smoothstep(0.0, 0.06, d);
+        float tailFade = 1.0 - smoothstep(0.36, 1.0, d);
+        float sideFade = 1.0 - smoothstep(0.76, 1.0, cx);
+
+        vec3 aquaWash = vec3(0.42, 0.96, 0.97);
+        vec3 surfWhite = vec3(0.98, 1.0, 1.0);
+        vec3 col = mix(aquaWash, surfWhite, smoothstep(0.28, 0.72, foamMask));
+
+        float alpha = foamMask * sternFade * tailFade * sideFade * clamp(uSpeed * 1.15, 0.0, 1.0) * 0.95;
+        if (alpha < 0.015) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+
+  const wakeGroup = new THREE.Group();
+  const wakeFanGeo = new THREE.PlaneGeometry(17.5, 22.0, 20, 20);
+  wakeFanGeo.rotateX(-Math.PI / 2);
+  const wakeMesh = new THREE.Mesh(wakeFanGeo, wakeShaderMat);
+  wakeMesh.position.set(0, 0.36, -11.4);
+  wakeMesh.renderOrder = 2;
+  wakeGroup.add(wakeMesh);
   root.add(wakeGroup);
 
   root.traverse((o) => {
@@ -633,9 +733,10 @@ export function createTrimaranWindskiff(scene, pbr, startCfg = { x: -164, z: 144
       sailPivot.rotation.y = 0.38 + Math.sin(elapsed * 1.4) * 0.08 - turnRate * 0.14;
       pennant.rotation.x = Math.sin(elapsed * 8.0) * 0.22;
 
-      wakeGroup.visible = speedNorm > 0.08;
-      wakeMat.opacity = speedNorm * 0.62;
-      wakeGroup.scale.set(0.85 + speedNorm * 0.35, 1, 0.6 + speedNorm * 0.85);
+      wakeUniforms.uTime.value = elapsed;
+      wakeUniforms.uSpeed.value = speedNorm;
+      wakeGroup.visible = speedNorm > 0.05;
+      wakeGroup.scale.set(0.82 + speedNorm * 0.26, 1, 0.55 + speedNorm * 0.65);
     },
   };
 }

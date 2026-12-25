@@ -31,6 +31,21 @@ export function createQuestAndDiscovery(monuments, foliage, audio, shadowTide = 
     if (logs.length > 4) logs.length = 4;
   }
 
+  function syncShadowTideLog(hour) {
+    if (!hour) return;
+    const idx = logs.findIndex((l) => l.title.startsWith('Shadow-Tide') || l.tag.startsWith('SHADOW'));
+    const entry = {
+      title: `Shadow-Tide · ${hour.name}`,
+      sub: hour.summary,
+      tag: `SHADOW ${hour.roman}`,
+    };
+    if (idx >= 0) {
+      logs[idx] = entry;
+    } else {
+      addLog(entry.title, entry.sub, entry.tag);
+    }
+  }
+
   function showToast(headline, detail, duration = 4.5) {
     toast = { visible: true, headline, detail, timer: duration };
   }
@@ -276,6 +291,7 @@ export function createQuestAndDiscovery(monuments, foliage, audio, shadowTide = 
     forceCollectMoonRelics,
     showToast,
     addLog,
+    syncShadowTideLog,
     getNearestInteractable,
     updateDiscovery,
   };

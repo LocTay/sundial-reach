@@ -77,44 +77,59 @@ export function createProceduralNormalAndAlbedoMaps(renderer) {
     }
   });
 
-  // 2. Stratified Cliff Rock + Deep Crevice Bump Map
+  // 2. Luminous Sun-Warmed Mediterranean Limestone Karst + Organic Geological Strata Bump
   const cliff = createCanvasPair(256, (ctx, bCtx, S) => {
     const rnd = seeded(2202);
-    ctx.fillStyle = '#b8a58a';
+    ctx.fillStyle = '#ddd0b8';
     ctx.fillRect(0, 0, S, S);
-    bCtx.fillStyle = '#909090';
+    bCtx.fillStyle = '#8e8e8e';
     bCtx.fillRect(0, 0, S, S);
 
+    // Subtle organic karst limestone strata (warm ivory, pale travertine, honey-ochre)
     let y = 0;
     while (y < S) {
-      const h = 5 + rnd() * 15;
-      const v = Math.round(148 + (rnd() - 0.5) * 56);
-      ctx.fillStyle = `rgb(${v + 18}, ${v + 6}, ${v - 12})`;
+      const h = 8 + rnd() * 18;
+      const v = Math.round(196 + (rnd() - 0.5) * 34);
+      ctx.fillStyle = `rgb(${Math.min(242, v + 18)}, ${Math.min(232, v + 8)}, ${Math.max(130, v - 14)})`;
       ctx.fillRect(0, y, S, h);
 
-      const bv = Math.round(135 + (rnd() - 0.5) * 75);
+      const bv = Math.round(142 + (rnd() - 0.5) * 58);
       bCtx.fillStyle = `rgb(${bv}, ${bv}, ${bv})`;
       bCtx.fillRect(0, y, S, h);
 
-      ctx.fillStyle = 'rgba(58, 44, 32, 0.42)';
-      ctx.fillRect(0, y + h - 2, S, 2);
-      bCtx.fillStyle = '#1e1e1e';
-      bCtx.fillRect(0, y + h - 2, S, 2);
+      // Soft recessed bedding seam (never harsh black!)
+      ctx.fillStyle = 'rgba(116, 94, 68, 0.22)';
+      ctx.fillRect(0, y + h - 1.5, S, 1.5);
+      bCtx.fillStyle = '#484848';
+      bCtx.fillRect(0, y + h - 1.5, S, 1.5);
       y += h;
     }
 
-    ctx.strokeStyle = 'rgba(54, 42, 30, 0.38)';
-    bCtx.strokeStyle = '#222222';
-    ctx.lineWidth = 1.6;
-    bCtx.lineWidth = 2.0;
-    for (let i = 0; i < 80; i++) {
+    // Painterly weathered limestone blotches & sea-salt mottling
+    for (let i = 0; i < 220; i++) {
+      const x = rnd() * S;
+      const py = rnd() * S;
+      const rx = 4 + rnd() * 14;
+      const ry = 2 + rnd() * 6;
+      ctx.fillStyle = rnd() > 0.45 ? 'rgba(246, 238, 222, 0.22)' : 'rgba(156, 132, 102, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(x, py, rx, ry, (rnd() - 0.5) * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Delicate diagonal natural fractures
+    ctx.strokeStyle = 'rgba(104, 84, 62, 0.24)';
+    bCtx.strokeStyle = '#3c3c3c';
+    ctx.lineWidth = 1.2;
+    bCtx.lineWidth = 1.5;
+    for (let i = 0; i < 48; i++) {
       let cx = rnd() * S;
       let cy = rnd() * S;
       ctx.beginPath(); ctx.moveTo(cx, cy);
       bCtx.beginPath(); bCtx.moveTo(cx, cy);
-      for (let s = 0; s < 5; s++) {
-        cx += (rnd() - 0.5) * 12;
-        cy += 6 + rnd() * 13;
+      for (let s = 0; s < 4; s++) {
+        cx += (rnd() - 0.5) * 14;
+        cy += 6 + rnd() * 12;
         ctx.lineTo(cx, cy);
         bCtx.lineTo(cx, cy);
       }
@@ -123,59 +138,72 @@ export function createProceduralNormalAndAlbedoMaps(renderer) {
     }
   });
 
-  // 3. Hand-Laid Cobblestone Road + Recessed Mortar Bump
+  // 3. Sunlit Mediterranean Travertine Flagstone Paving + Soft Sandy Mortar & Moss Flecks
   const cobble = createCanvasPair(256, (ctx, bCtx, S) => {
     const rnd = seeded(3303);
-    ctx.fillStyle = '#6c5f4e';
+    ctx.fillStyle = '#b4a182';
     ctx.fillRect(0, 0, S, S);
-    bCtx.fillStyle = '#202020';
+    bCtx.fillStyle = '#505050';
     bCtx.fillRect(0, 0, S, S);
 
-    const rows = 8;
-    const cols = 8;
-    const cw = S / cols;
+    const rows = 10;
     const ch = S / rows;
 
     for (let r = 0; r < rows; r++) {
-      const shift = (r % 2) * (cw * 0.5);
+      const cols = r % 2 === 0 ? 7 : 6;
+      const cw = S / cols;
+      const shift = ((r * 37) % 100) * 0.01 * cw;
       for (let c = -1; c <= cols; c++) {
-        const x = c * cw + shift + 2.2;
-        const y = r * ch + 2.2;
-        const w = cw - 4.4;
-        const h = ch - 4.4;
-        const shade = 194 + Math.round((rnd() - 0.5) * 38);
-        ctx.fillStyle = `rgb(${shade + 14}, ${shade + 3}, ${shade - 16})`;
-        ctx.beginPath(); ctx.roundRect(x, y, w, h, 5); ctx.fill();
+        const x = c * cw + shift + 1.4;
+        const y = r * ch + 1.4;
+        const w = cw - 2.8;
+        const h = ch - 2.8;
+        const shade = 212 + Math.round((rnd() - 0.5) * 28);
+        const warm = Math.round((rnd() - 0.5) * 12);
+        ctx.fillStyle = `rgb(${Math.min(248, shade + 14 + warm)}, ${Math.min(240, shade + 6)}, ${Math.max(150, shade - 14)})`;
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, 3.2); ctx.fill();
 
-        const bShade = 185 + Math.round((rnd() - 0.5) * 45);
+        // Subtle stone speckle
+        ctx.fillStyle = 'rgba(135, 118, 92, 0.14)';
+        ctx.fillRect(x + 2, y + h - 3, w - 4, 2);
+
+        const bShade = 196 + Math.round((rnd() - 0.5) * 32);
         bCtx.fillStyle = `rgb(${bShade}, ${bShade}, ${bShade})`;
-        bCtx.beginPath(); bCtx.roundRect(x, y, w, h, 5); bCtx.fill();
+        bCtx.beginPath(); bCtx.roundRect(x, y, w, h, 3.2); bCtx.fill();
       }
+    }
+
+    // Tiny sunlit thyme/moss tufts nestled occasionally in flagstone seams
+    for (let i = 0; i < 55; i++) {
+      ctx.fillStyle = 'rgba(110, 146, 72, 0.34)';
+      ctx.beginPath();
+      ctx.arc(rnd() * S, Math.floor(rnd() * rows) * ch, 1.2 + rnd() * 1.8, 0, Math.PI * 2);
+      ctx.fill();
     }
   });
 
-  // 4. Cut Ashlar Stone Masonry + Chiseled Block Bump
+  // 4. Finely Dressed Warm Honey-Limestone Ashlar Masonry + Soft Recessed Mortar
   const masonry = createCanvasPair(256, (ctx, bCtx, S) => {
     const rnd = seeded(4404);
-    ctx.fillStyle = '#9e8f78';
+    ctx.fillStyle = '#b9a68a';
     ctx.fillRect(0, 0, S, S);
-    bCtx.fillStyle = '#282828';
+    bCtx.fillStyle = '#565656';
     bCtx.fillRect(0, 0, S, S);
 
-    const rows = 8;
+    const rows = 10;
     const rh = S / rows;
     for (let r = 0; r < rows; r++) {
-      const cols = 4;
+      const cols = 5;
       const cw = S / cols;
       const off = (r % 2) * (cw * 0.5);
       for (let c = -1; c <= cols; c++) {
-        const v = 214 + Math.round((rnd() - 0.5) * 28);
-        ctx.fillStyle = `rgb(${v + 10}, ${v + 3}, ${v - 10})`;
-        ctx.fillRect(c * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
+        const v = 222 + Math.round((rnd() - 0.5) * 24);
+        ctx.fillStyle = `rgb(${Math.min(248, v + 12)}, ${Math.min(240, v + 4)}, ${Math.max(162, v - 12)})`;
+        ctx.fillRect(c * cw + off + 1.5, r * rh + 1.5, cw - 3, rh - 3);
 
-        const bv = 195 + Math.round((rnd() - 0.5) * 36);
+        const bv = 198 + Math.round((rnd() - 0.5) * 28);
         bCtx.fillStyle = `rgb(${bv}, ${bv}, ${bv})`;
-        bCtx.fillRect(c * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
+        bCtx.fillRect(c * cw + off + 1.5, r * rh + 1.5, cw - 3, rh - 3);
       }
     }
   }, 3, 3);

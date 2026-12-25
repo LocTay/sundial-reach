@@ -176,29 +176,57 @@ export function buildFoliageAndProps(scene, pbr) {
     group.add(cTrunk, cLower, cUpper);
   }
 
-  // C) Snow-Dusted Alpine Cedar/Firs on Frostpeak ridges
+  // C) Sculpted Multi-Tiered Alpine Spruce/Cedar Firs with Delicate Snow-Dusted Crown Caps (NO white paper cones!)
   if (firSpots.length > 0) {
-    const fTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.42, 3.5, 6), trunkMat, firSpots.length);
-    const fTier1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 5.2, 7), cypressMat, firSpots.length);
-    const fTier2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 4.4, 7), snowFirMat, firSpots.length);
+    const fTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.44, 3.8, 6), trunkMat, firSpots.length);
+    const fTier1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.7, 4.4, 8), cypressMat, firSpots.length);
+    const fTier2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 3.8, 8), cypressMat, firSpots.length);
+    const fTier3 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.35, 3.1, 8), cypressMat, firSpots.length);
+    const fSnowCap = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.15, 1), snowFirMat, firSpots.length);
     fTier1.castShadow = true;
     fTier2.castShadow = true;
+    fTier3.castShadow = true;
+    const firCol = new THREE.Color();
     firSpots.forEach((t, i) => {
-      dummy.position.set(t.x, t.y + 1.5 * t.scale, t.z);
+      const s = t.scale;
+      dummy.position.set(t.x, t.y + 1.6 * s, t.z);
       dummy.rotation.set(0, t.rot, 0);
-      dummy.scale.setScalar(t.scale);
+      dummy.scale.setScalar(s);
       dummy.updateMatrix();
       fTrunk.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(t.x, t.y + 4.4 * t.scale, t.z);
+      dummy.position.set(t.x, t.y + 4.0 * s, t.z);
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.set(s, s, s);
       dummy.updateMatrix();
       fTier1.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(t.x, t.y + 6.9 * t.scale, t.z);
+      dummy.position.set(t.x, t.y + 6.2 * s, t.z);
+      dummy.rotation.set(0, t.rot + 0.5, 0);
+      dummy.scale.set(s, s, s);
       dummy.updateMatrix();
       fTier2.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(t.x, t.y + 8.1 * s, t.z);
+      dummy.rotation.set(0, t.rot + 1.0, 0);
+      dummy.scale.set(s, s, s);
+      dummy.updateMatrix();
+      fTier3.setMatrixAt(i, dummy.matrix);
+
+      // Subtle sculpted frost-dusting cushion ONLY on high-altitude snowline firs (y > 46m)
+      const snowScale = t.y > 46 ? Math.min(1, (t.y - 46) / 14) * s : 0.001;
+      dummy.position.set(t.x, t.y + 7.6 * s, t.z);
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.set(snowScale * 1.15, snowScale * 0.34, snowScale * 1.15);
+      dummy.updateMatrix();
+      fSnowCap.setMatrixAt(i, dummy.matrix);
+
+      firCol.setHSL(0.36 + (rnd() - 0.5) * 0.03, 0.44, 0.23 + (rnd() - 0.5) * 0.04);
+      fTier1.setColorAt(i, firCol);
+      fTier2.setColorAt(i, firCol.clone().offsetHSL(-0.015, 0.05, 0.05));
+      fTier3.setColorAt(i, firCol.clone().offsetHSL(-0.02, 0.08, 0.10));
     });
-    group.add(fTrunk, fTier1, fTier2);
+    group.add(fTrunk, fTier1, fTier2, fTier3, fSnowCap);
   }
 
   // ---------------------------------------------------------------------------
@@ -295,10 +323,14 @@ export function buildFoliageAndProps(scene, pbr) {
       dummy.scale.set(g.s, g.s, g.s);
       dummy.updateMatrix();
       grassInst.setMatrixAt(i, dummy.matrix);
-      if (i % 14 === 0) {
-        gCol.setHex(0xffe07d); // sun-gold wildflower tuft
+      if (i % 13 === 0) {
+        gCol.setHex(0xffe17a); // sun-gold broom wildflower
+      } else if (i % 19 === 0) {
+        gCol.setHex(0xb496e8); // Mediterranean coastal lavender
+      } else if (i % 29 === 0) {
+        gCol.setHex(0xf28268); // warm island poppy
       } else {
-        gCol.setHSL(0.25 + (rnd() - 0.5) * 0.05, 0.55, 0.52 + (rnd() - 0.5) * 0.08);
+        gCol.setHSL(0.25 + (rnd() - 0.5) * 0.05, 0.52, 0.49 + (rnd() - 0.5) * 0.08);
       }
       grassInst.setColorAt(i, gCol);
     });

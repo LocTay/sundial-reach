@@ -77,7 +77,7 @@ function rotateSundialShadowTide(delta) {
     hour.summary.toUpperCase(),
     3.6
   );
-  quest.addLog(`Sundial ${hour.roman} · ${hour.name}`, hour.summary, 'SHADOW-TIDE');
+  quest.syncShadowTideLog(hour);
 }
 
 const atlas = createTopographicWorldAtlas(
@@ -209,6 +209,7 @@ if (requestedView) {
     // 1-vista: Harbor Waterfront Gatehouses, Colorful Stalls, Swaying Lantern Portal, Parted Shadow-Tide Sunken Causeway, Windskiff & Great Sundial Citadel!
     sky.setTimePreset(0); // Golden Hour
     shadowTide.setHourIndex(0, true); // IV · Harbor Low-Tide parts Harbor Bay right in frame!
+    quest.syncShadowTideLog(shadowTide.getCurrentHour());
     quest.forcePreAlignRelays([0]);
     quest.forceCollectShards(7);
     quest.forceCollectMoonRelics(1);
@@ -240,6 +241,7 @@ if (requestedView) {
     // 2-skiff: Sailing Trimaran Windskiff across sunlit caustic coral shoals past the Sculpted Continuous Natural Limestone Sea-Arch toward Cedarwatch Lighthouse!
     sky.setTimePreset(1); // Crisp Midday reef caustics
     shadowTide.setHourIndex(3, true); // XVI · Frostpeak Eclipse -> Reef bathed in blazing sunlight (+1.2x Windskiff speed!)
+    quest.syncShadowTideLog(shadowTide.getCurrentHour());
     quest.forcePreAlignRelays([0, 1]);
     quest.forceCollectShards(12);
     quest.forceCollectMoonRelics(2);
@@ -277,6 +279,7 @@ if (requestedView) {
     // 3-glider: Soaring on Gull-Wing Glider toward 7-Arch Roman Amber Gorge Viaduct with twin canyon waterfalls & golden arch god-rays!
     sky.setTimePreset(2); // Crimson Sunset
     shadowTide.setHourIndex(3, true); // XVI · Frostpeak Eclipse -> Amber Gorge bathed in Crimson Sunset (+92m Thermal Updraft active!)
+    quest.syncShadowTideLog(shadowTide.getCurrentHour());
     quest.forcePreAlignRelays([0, 1, 3], {
       headline: '✦ SUNLIT THERMAL UPDRAFT IGNITED',
       detail: 'AMBER GORGE VIADUCT · 3 OF 5 RELAYS ALIGNED · 4/6 MOON-RELICS',
@@ -365,7 +368,15 @@ function animate(now) {
   const wind = sky.getWindVector();
 
   if (gameStarted && !atlas.isOpen() && !showcaseView) {
-    physics.updatePhysics(dt, input.state, cameraDirector.getYaw(), wind, windskiff, shadowTide);
+    physics.updatePhysics(
+      dt,
+      input.state,
+      cameraDirector.getYaw(),
+      wind,
+      windskiff,
+      shadowTide,
+      islandKeepers.getUnlockedUpgrades()
+    );
   } else {
     windskiff.root.position.set(physics.state.skiffX, 0.36, physics.state.skiffZ);
     windskiff.root.rotation.y = physics.state.skiffYaw;
@@ -404,7 +415,7 @@ function animate(now) {
     shadowTide.getShadowAngle(),
     shadowTide.getShadowHalfWidth()
   );
-  cameraDirector.updateCamera(dt, physics.state);
+  cameraDirector.updateCamera(dt, physics.state, slipstreams.isBoosting());
   audio.updateAmbience(physics.state);
 
   const targetDistrict =

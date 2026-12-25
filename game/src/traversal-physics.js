@@ -159,12 +159,15 @@ export function createTraversalPhysics() {
     return false;
   }
 
-  function updatePhysics(dt, keys, camYaw, wind, windskiff, shadowTide = null) {
+  function updatePhysics(dt, keys, camYaw, wind, windskiff, shadowTide = null, upgrades = null) {
     const prevYaw = state.yaw;
     state.inThermal = false;
+    const skiffMult = upgrades?.skiffSpeedMult ?? 1.0;
+    const sailMult = upgrades?.sailReachMult ?? 1.0;
+    const liftMult = upgrades?.gliderLiftMult ?? 1.0;
 
     if (state.mode === 'skiff') {
-      // Trimaran Windskiff Naval Physics (Sunlit channels gain +22% Solar Trade-Wind surge!)
+      // Trimaran Windskiff Naval Physics (Sunlit channels gain +18% Solar Trade-Wind surge + Keeper upgrades!)
       const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
       const throttle = (keys.forward ? 1 : 0) - (keys.backward ? 0.65 : 0);
 
@@ -175,8 +178,9 @@ export function createTraversalPhysics() {
       const solarBonus = inShadow ? 0.86 : 1.18;
       const maxSpd =
         (keys.sprint ? WORLD_CONFIG.skiffBoostSpeed : WORLD_CONFIG.skiffBaseSpeed) *
-        (1 + windAlign * 0.16) *
-        solarBonus;
+        (1 + windAlign * 0.16 * sailMult) *
+        solarBonus *
+        skiffMult;
 
       if (Math.abs(throttle) > 0.01) {
         state.skiffSpeed += throttle * 36.0 * dt;
@@ -254,7 +258,7 @@ export function createTraversalPhysics() {
         const d = Math.hypot(state.x - col.x, state.z - col.z);
         if (d < col.radius * 1.2 && state.y < col.topY + 12) {
           state.inThermal = true;
-          targetVy = WORLD_CONFIG.gliderThermalLift * (1 - Math.max(0, state.y - col.topY) / 16);
+          targetVy = WORLD_CONFIG.gliderThermalLift * liftMult * (1 - Math.max(0, state.y - col.topY) / 16);
           break;
         }
       }

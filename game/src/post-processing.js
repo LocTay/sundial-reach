@@ -110,7 +110,7 @@ export function createHdrPostProcessor(renderer) {
     uniforms: {
       tHdr: { value: hdrTarget.texture },
       uTexel: { value: new THREE.Vector2(1 / bloomTarget.width, 1 / bloomTarget.height) },
-      uThreshold: { value: 1.08 },
+      uThreshold: { value: 1.02 },
     },
     depthTest: false,
     depthWrite: false,
@@ -122,8 +122,8 @@ export function createHdrPostProcessor(renderer) {
     uniforms: {
       tHdr: { value: hdrTarget.texture },
       tBloom: { value: bloomTarget.texture },
-      uBloomStrength: { value: 0.28 },
-      uExposure: { value: 1.05 },
+      uBloomStrength: { value: 0.32 },
+      uExposure: { value: 1.07 },
     },
     depthTest: false,
     depthWrite: false,

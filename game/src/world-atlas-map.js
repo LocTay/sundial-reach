@@ -1,5 +1,6 @@
 // 1:1 Real-Time Baked 3D Hillshaded & Contour-Lined Topographic World Atlas + Regional Mini-Chart (zero static map images).
 
+import { ARCHIPELAGO_KEEPERS } from './island-settlements-and-npc-quests.js';
 import { CITADEL_PIVOT } from './sundial-shadow-tide.js';
 import { sampleContinentalHeight, sampleTerrainNormal } from './terrain-erosion.js';
 import { LANDMARK_DISTRICTS, ROAD_NETWORK, THERMAL_COLUMNS } from './world-config.js';
@@ -119,7 +120,17 @@ export function createTopographicWorldAtlas(onSelectDistrict, onRotateSundial) {
     }
     bCtx.putImageData(img, 0, 0);
 
-    // Nautical rhumb-line grid
+    // Museum-grade Portolan nautical rhumb-line star rays radiating from Great Sundial Citadel + subtle latitude/longitude grid!
+    const citUv = worldToUv(CITADEL_PIVOT.x, CITADEL_PIVOT.z);
+    bCtx.strokeStyle = 'rgba(243, 196, 100, 0.11)';
+    bCtx.lineWidth = 0.85;
+    for (let r = 0; r < 16; r++) {
+      const a = (r / 16) * Math.PI * 2;
+      bCtx.beginPath();
+      bCtx.moveTo(citUv.u * W, citUv.v * H);
+      bCtx.lineTo(citUv.u * W + Math.cos(a) * W, citUv.v * H + Math.sin(a) * W);
+      bCtx.stroke();
+    }
     bCtx.strokeStyle = 'rgba(243, 196, 100, 0.14)';
     bCtx.lineWidth = 1;
     for (let gx = 1; gx < 8; gx++) {
@@ -400,16 +411,37 @@ export function createTopographicWorldAtlas(onSelectDistrict, onRotateSundial) {
     // Live Rotating Great Sundial Shadow-Tide Wedge + Parted Sunken Marble Causeways
     drawShadowTideOverlay(ctx, toAtlas, state.shadowTide, true);
 
-    // Glowing Slipstream Boost Gates (Sea Current Rings & Aerial Solar Rings)
+    // Glowing Slipstream Boost Gates (Sea Current Rings & Aerial Solar Rings) with twin concentric markers
     if (state.slipstreamGates) {
       for (const g of state.slipstreamGates) {
         const gp = toAtlas(g.x, g.z);
-        ctx.strokeStyle = g.kind === 'sea' ? 'rgba(95, 247, 230, 0.85)' : 'rgba(255, 224, 128, 0.88)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = g.kind === 'sea' ? 'rgba(95, 247, 230, 0.92)' : 'rgba(255, 224, 128, 0.92)';
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.arc(gp.px, gp.py, 5.5, 0, Math.PI * 2);
+        ctx.arc(gp.px, gp.py, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.arc(gp.px, gp.py, 9.2, 0, Math.PI * 2);
         ctx.stroke();
       }
+    }
+
+    // 5 Named Archipelago Keepers plotted as gilded lilac-gold diamonds!
+    for (const kp of ARCHIPELAGO_KEEPERS) {
+      const { px, py } = toAtlas(kp.x, kp.z);
+      ctx.fillStyle = '#e5a8ff';
+      ctx.strokeStyle = '#0a1e20';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(px, py - 5.2);
+      ctx.lineTo(px + 4.4, py);
+      ctx.lineTo(px, py + 5.2);
+      ctx.lineTo(px - 4.4, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
 
     // Thermal updraft rings on chart (bright gold when sunlit, dimmed when shaded)
@@ -522,32 +554,74 @@ export function createTopographicWorldAtlas(onSelectDistrict, onRotateSundial) {
     ctx.fill();
     ctx.stroke();
 
-    // Ornate Nautical Compass Rose in Bottom-Left Corner of Atlas
-    const cx = 56;
-    const cy = H - 54;
+    // Museum-Grade Ornate 8-Point Gilded Portolan Wind-Rose + Degree-Ticked Map Frame!
+    ctx.save();
+    ctx.strokeStyle = 'rgba(243, 196, 100, 0.48)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(8, 8, W - 16, H - 16);
+    ctx.strokeStyle = 'rgba(243, 196, 100, 0.28)';
+    ctx.lineWidth = 1;
+    for (let tx = 28; tx < W - 20; tx += 36) {
+      ctx.beginPath(); ctx.moveTo(tx, 8); ctx.lineTo(tx, 14); ctx.moveTo(tx, H - 8); ctx.lineTo(tx, H - 14); ctx.stroke();
+    }
+    for (let ty = 28; ty < H - 20; ty += 36) {
+      ctx.beginPath(); ctx.moveTo(8, ty); ctx.lineTo(14, ty); ctx.moveTo(W - 8, ty); ctx.lineTo(W - 14, ty); ctx.stroke();
+    }
+    ctx.restore();
+
+    const cx = 64;
+    const cy = H - 60;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.fillStyle = 'rgba(8, 24, 24, 0.82)';
+    ctx.fillStyle = 'rgba(8, 24, 24, 0.86)';
     ctx.strokeStyle = '#f3c464';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.arc(0, 0, 36, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(243, 196, 100, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 29, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4 minor diagonal intercardinal points
+    ctx.save();
+    ctx.rotate(Math.PI / 4);
     for (let i = 0; i < 4; i++) {
       ctx.rotate(Math.PI / 2);
-      ctx.fillStyle = i === 3 ? '#ff624f' : '#f3c464';
+      ctx.fillStyle = 'rgba(243, 196, 100, 0.55)';
       ctx.beginPath();
-      ctx.moveTo(0, -24);
-      ctx.lineTo(5, -5);
-      ctx.lineTo(-5, -5);
+      ctx.moveTo(0, -18);
+      ctx.lineTo(3.6, -4);
+      ctx.lineTo(-3.6, -4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 4 major cardinal points
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = i === 3 ? '#ff624f' : '#ffe294';
+      ctx.beginPath();
+      ctx.moveTo(0, -26);
+      ctx.lineTo(5.2, -5);
+      ctx.lineTo(-5.2, -5);
       ctx.closePath();
       ctx.fill();
     }
     ctx.fillStyle = '#ffe59e';
     ctx.font = 'bold 10px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('N', 0, -36);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', 0, -43);
+    ctx.fillStyle = 'rgba(243, 196, 100, 0.85)';
+    ctx.font = 'bold 8.5px Georgia, serif';
+    ctx.fillText('E', 43, 0);
+    ctx.fillText('W', -43, 0);
+    ctx.fillText('S', 0, 43);
     ctx.restore();
   }
 

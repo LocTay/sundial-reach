@@ -61,34 +61,38 @@ const SKY_FRAG = `
     float horizonBand = exp(-abs(d.y) * 8.0);
     sky = mix(sky, uHorizon * 1.16, horizonBand * 0.46);
 
-    // 2. Solar Mie corona & crisp sun disc
+    // 2. Solar Mie corona, crepuscular rays & warm golden scatter
     float sunDot = max(dot(d, L), 0.0);
-    sky += uSunColor * pow(sunDot, 6.0) * 0.26;
-    sky += uSunColor * pow(sunDot, 28.0) * 0.55;
+    sky += uSunColor * pow(sunDot, 5.0) * 0.30;
+    sky += uSunColor * pow(sunDot, 26.0) * 0.58;
+
+    // Subtle painterly crepuscular sunbeams radiating across sky dome
+    float rayAng = atan(d.y - L.y, dot(normalize(vec2(d.x, d.z) + vec2(0.0001)), normalize(vec2(-L.z, L.x) + vec2(0.0001))));
+    float crepuscular = (0.5 + 0.5 * sin(rayAng * 9.0 + uTime * 0.08)) * pow(sunDot, 7.0) * smoothstep(-0.02, 0.25, d.y);
+    sky += uSunColor * crepuscular * 0.20;
 
     // 3. Painterly volumetric-shaded FBM Cumulus & Cirrus Clouds projected onto sky dome!
-    if (d.y > 0.03) {
+    if (d.y > 0.02) {
       vec2 skyUv = d.xz / (d.y + 0.16);
       vec2 windDrift = vec2(uTime * 0.012, uTime * 0.008);
 
       // High wispy cirrus layer
       float cirrus = fbm(skyUv * 1.35 - windDrift * 0.6);
-      float cirrusMask = smoothstep(0.56, 0.88, cirrus) * smoothstep(0.05, 0.35, d.y) * (1.0 - smoothstep(0.5, 0.95, d.y));
-      sky = mix(sky, uCloudLight * 1.08, cirrusMask * 0.36);
+      float cirrusMask = smoothstep(0.56, 0.88, cirrus) * smoothstep(0.04, 0.34, d.y) * (1.0 - smoothstep(0.52, 0.95, d.y));
+      sky = mix(sky, uCloudLight * 1.10, cirrusMask * 0.34);
 
-      // Sculpted cumulus billows with directional sun rim-lighting!
-      vec2 cumUv = skyUv * 0.78 + windDrift;
+      // Sculpted Miyazaki cumulus billows with directional sun rim-lighting & cool lavender-blue undersides!
+      vec2 cumUv = skyUv * 0.72 + windDrift;
       float density = fbm(cumUv);
-      float densityLit = fbm(cumUv + L.xz * 0.09);
-      float cloudAlpha = smoothstep(0.49, 0.74, density) * smoothstep(0.03, 0.20, d.y) * (1.0 - smoothstep(0.55, 0.92, d.y));
+      float densityLit = fbm(cumUv + L.xz * 0.10);
+      float cloudAlpha = smoothstep(0.47, 0.72, density) * smoothstep(0.02, 0.18, d.y) * (1.0 - smoothstep(0.54, 0.90, d.y));
 
       if (cloudAlpha > 0.005) {
-        // Self-shadowing gradient toward sun + silver-gold forward scatter lining
-        float lightGrad = clamp(0.52 + (density - densityLit) * 3.2 + d.y * 0.45, 0.0, 1.0);
+        float lightGrad = clamp(0.48 + (density - densityLit) * 3.6 + d.y * 0.48, 0.0, 1.0);
         vec3 cloudCol = mix(uCloudShadow, uCloudLight, lightGrad);
-        float silverLining = pow(sunDot, 8.0) * (1.0 - smoothstep(0.5, 0.78, density));
-        cloudCol += uSunColor * silverLining * 0.85;
-        sky = mix(sky, cloudCol, cloudAlpha * 0.92);
+        float silverLining = pow(sunDot, 7.0) * (1.0 - smoothstep(0.48, 0.76, density));
+        cloudCol += uSunColor * silverLining * 0.95;
+        sky = mix(sky, cloudCol, cloudAlpha * 0.94);
       }
     }
 
@@ -143,20 +147,42 @@ export function createAtmosphericSkyShader(scene) {
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Flowing golden trade-wind ribbons across the sky
+  // Soft feathered sinuous trade-wind breeze ribbons across the sky (zero rigid flat bars!)
   const windRibbons = [];
+  const wCanvas = document.createElement('canvas');
+  wCanvas.width = 128;
+  wCanvas.height = 16;
+  const wCtx = wCanvas.getContext('2d');
+  const wGrad = wCtx.createLinearGradient(0, 0, 128, 0);
+  wGrad.addColorStop(0, 'rgba(255, 246, 218, 0.0)');
+  wGrad.addColorStop(0.25, 'rgba(255, 246, 218, 0.55)');
+  wGrad.addColorStop(0.65, 'rgba(255, 246, 218, 0.85)');
+  wGrad.addColorStop(1, 'rgba(255, 246, 218, 0.0)');
+  wCtx.fillStyle = wGrad;
+  wCtx.fillRect(0, 3, 128, 10);
+  const windTex = new THREE.CanvasTexture(wCanvas);
+
+  const ribbonGeo = new THREE.PlaneGeometry(18, 0.42, 12, 1);
+  const rPos = ribbonGeo.attributes.position;
+  for (let i = 0; i < rPos.count; i++) {
+    const x = rPos.getX(i);
+    rPos.setZ(i, Math.sin((x / 18) * Math.PI * 2.0) * 0.55);
+  }
+  ribbonGeo.rotateX(-Math.PI / 2);
+
   const ribbonMat = new THREE.MeshBasicMaterial({
-    color: 0xfff0c4,
+    map: windTex,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.24,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
-  for (let i = 0; i < 28; i++) {
-    const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(20, 0.48), ribbonMat);
-    ribbon.rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 24; i++) {
+    const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
     const rx = ((i * 157) % 980) - 490;
     const rz = ((i * 263) % 980) - 490;
-    const ry = 10 + (i % 6) * 10;
+    const ry = 18 + (i % 6) * 11;
     ribbon.position.set(rx, ry, rz);
     group.add(ribbon);
     windRibbons.push({ mesh: ribbon, baseY: ry, phase: i * 0.7 });

@@ -172,21 +172,21 @@ export function createSundialShadowTideSystem(scene, pbr) {
   root.name = 'SundialShadowTide3D';
 
   const marbleMat = new THREE.MeshStandardMaterial({
-    color: 0xe8edf0,
+    color: 0xf1ece0,
     map: pbr.cobble.map,
     bumpMap: pbr.cobble.bumpMap,
-    bumpScale: 0.95,
-    roughness: 0.52,
-    metalness: 0.08,
+    bumpScale: 0.42,
+    roughness: 0.56,
+    metalness: 0.06,
   });
 
   const runeStoneMat = new THREE.MeshStandardMaterial({
-    color: 0x3b6e78,
+    color: 0x3f717c,
     map: pbr.masonry.map,
     bumpMap: pbr.masonry.bumpMap,
-    bumpScale: 0.8,
-    roughness: 0.45,
-    metalness: 0.16,
+    bumpScale: 0.55,
+    roughness: 0.48,
+    metalness: 0.14,
   });
 
   const goldMat = new THREE.MeshStandardMaterial({
@@ -195,6 +195,87 @@ export function createSundialShadowTideSystem(scene, pbr) {
     roughness: 0.24,
     envMap: pbr.envMap,
   });
+
+  // Custom Animated GLSL Parted Sea-Wall Shader (living translucent curling turquoise ocean walls held back on either side of exposed bridges!)
+  const partedWallUniforms = {
+    uTime: { value: 0 },
+  };
+  const partedWallMat = new THREE.ShaderMaterial({
+    uniforms: partedWallUniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float wave = sin(uv.x * 16.0 - uTime * 3.2) * 0.18 + cos(uv.x * 9.0 + uTime * 2.1) * 0.12;
+        p.x += wave * uv.y;
+        p.y += sin(uv.x * 12.0 + uTime * 2.6) * 0.14 * uv.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        float flow1 = sin(vUv.x * 26.0 - uTime * 3.6 + sin(vUv.y * 8.0) * 1.4) * 0.5 + 0.5;
+        float flow2 = cos(vUv.x * 14.0 + vUv.y * 12.0 - uTime * 4.4) * 0.5 + 0.5;
+        float caust = pow(flow1 * flow2, 1.6);
+
+        vec3 deepTeal = vec3(0.05, 0.52, 0.68);
+        vec3 brightAqua = vec3(0.24, 0.92, 0.88);
+        vec3 foamWhite = vec3(0.95, 1.0, 1.0);
+
+        vec3 col = mix(deepTeal, brightAqua, vUv.y * 0.78 + caust * 0.35);
+        float crestFoam = smoothstep(0.66, 0.96, vUv.y + (flow1 - 0.5) * 0.16);
+        float baseFoam = (1.0 - smoothstep(0.0, 0.22, vUv.y)) * 0.65;
+        col = mix(col, foamWhite, clamp(crestFoam + baseFoam * flow2, 0.0, 1.0));
+
+        float endFade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
+        float topFade = 1.0 - smoothstep(0.88, 1.0, vUv.y);
+        float alpha = (0.34 + crestFoam * 0.52 + caust * 0.22) * endFade * (0.28 + 0.72 * topFade);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+      }
+    `,
+  });
+
+  function createCurlingPartedWallGeo(length, height, sideSign) {
+    const segZ = 20;
+    const segY = 7;
+    const verts = [];
+    const uvs = [];
+    const idx = [];
+    for (let iz = 0; iz <= segZ; iz++) {
+      const u = iz / segZ;
+      const z = (u - 0.5) * length;
+      for (let iy = 0; iy <= segY; iy++) {
+        const v = iy / segY; // 0 = base near bridge, 1 = curled wave crest
+        // Sweeps gracefully outward from bridge edge and curls slightly inward at the foaming top lip!
+        const outward = sideSign * (0.35 + Math.sin(v * Math.PI * 0.68) * 2.15 - Math.pow(v, 3.0) * 0.85);
+        const y = -0.35 + Math.pow(v, 0.88) * height;
+        verts.push(outward, y, z);
+        uvs.push(u, v);
+      }
+    }
+    for (let iz = 0; iz < segZ; iz++) {
+      for (let iy = 0; iy < segY; iy++) {
+        const a = iz * (segY + 1) + iy;
+        const b = (iz + 1) * (segY + 1) + iy;
+        const c = (iz + 1) * (segY + 1) + (iy + 1);
+        const d = iz * (segY + 1) + (iy + 1);
+        idx.push(a, b, d, b, c, d);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
 
   // 1. Giant Translucent 3D Sweeping Gnomon Shadow Wedge radiating from Great Sundial Citadel across the sea!
   const wedgeGroup = new THREE.Group();
@@ -288,32 +369,24 @@ export function createSundialShadowTideSystem(scene, pbr) {
       foundation.position.y = -3.1;
       slabGroup.add(foundation);
 
-      // Glowing bioluminescent cyan tide-strips, shimmering parted-sea foam walls & carved obelisk bollards!
-      const wallMat = new THREE.MeshBasicMaterial({
-        color: 0x5ff7e6,
-        transparent: true,
-        opacity: 0.30,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      for (const sx of [-cw.width * 0.46, cw.width * 0.46]) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, segLen + 1.2), runeMat);
-        strip.position.set(sx, 0.38, 0);
+      // Glowing bioluminescent cyan tide-strips, sculpted curling parted-sea water walls & carved obelisk bollards!
+      for (const sideSign of [-1, 1]) {
+        const sx = sideSign * cw.width * 0.46;
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, segLen + 1.2), runeMat);
+        strip.position.set(sx, 0.36, 0);
         slabGroup.add(strip);
 
-        // Shimmering parted-water wall rising slightly outside the marble bridge edges!
-        const tideCurtain = new THREE.Mesh(new THREE.PlaneGeometry(segLen + 1.6, 1.55), wallMat);
-        tideCurtain.rotation.y = Math.PI / 2;
-        tideCurtain.position.set(sx * 1.26, 0.82, 0);
-        slabGroup.add(tideCurtain);
+        // Sculpted animated curling ocean surge wall held parted alongside the sunken marble bridge!
+        const curlWall = new THREE.Mesh(createCurlingPartedWallGeo(segLen + 2.2, 2.75, sideSign), partedWallMat);
+        curlWall.position.set(sideSign * (cw.width * 0.52), 0.12, 0);
+        slabGroup.add(curlWall);
 
         for (const zFrac of [-0.36, 0.36]) {
-          const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 2.8, 6), runeStoneMat);
-          obelisk.position.set(sx * 1.06, 1.4, zFrac * segLen);
+          const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.44, 2.7, 6), runeStoneMat);
+          obelisk.position.set(sx * 1.06, 1.35, zFrac * segLen);
           obelisk.castShadow = true;
-          const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), runeMat);
-          cap.position.set(sx * 1.06, 3.1, zFrac * segLen);
+          const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), runeMat);
+          cap.position.set(sx * 1.06, 2.98, zFrac * segLen);
           slabGroup.add(obelisk, cap);
         }
       }
@@ -389,6 +462,7 @@ export function createSundialShadowTideSystem(scene, pbr) {
   }
 
   function updateShadowTide(dt, elapsed) {
+    partedWallUniforms.uTime.value = elapsed;
     // Smoothly sweep the Great Sundial's Gnomon Shadow across the archipelago!
     const diff = wrapAngle(targetAngle - currentAngle);
     currentAngle = wrapAngle(currentAngle + diff * Math.min(1, dt * 4.5));
