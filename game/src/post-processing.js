@@ -64,13 +64,18 @@ const COMPOSITE_ACES_FRAG = `
     vec3 bloom = texture2D(tBloom, vUv).rgb;
     vec3 combined = (hdr + bloom * uBloomStrength) * uExposure;
 
-    // Subtle sunlit saturation lift & gentle corner framing
+    // Painterly Studio Ghibli sunlit saturation lift, warm-highlight / cool-teal shadow split-tone & subtle vignette
     vec3 mapped = acesFilmic(combined);
     float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
-    mapped = mix(vec3(luma), mapped, 1.10);
+    mapped = mix(vec3(luma), mapped, 1.13);
+
+    // Subtle filmic split-toning: warm sunlit gold highlights + crisp Mediterranean turquoise-slate shadows
+    vec3 shadowLift = vec3(-0.008, 0.006, 0.014) * (1.0 - smoothstep(0.05, 0.45, luma));
+    vec3 highlightWarm = vec3(0.016, 0.008, -0.006) * smoothstep(0.50, 0.95, luma);
+    mapped = clamp(mapped + shadowLift + highlightWarm, 0.0, 1.0);
 
     vec2 centered = vUv - 0.5;
-    float vig = 1.0 - dot(centered, centered) * 0.22;
+    float vig = 1.0 - dot(centered, centered) * 0.20;
     mapped *= vig;
 
     // Single Linear -> sRGB encoding to display framebuffer

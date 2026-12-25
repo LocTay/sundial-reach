@@ -367,6 +367,15 @@ export function buildErodedTerrainMesh(pbr) {
         `#include <roughnessmap_fragment>
          roughnessFactor = mix(roughnessFactor, 0.58, vMasks.x);
          roughnessFactor = mix(roughnessFactor, 0.22, vMasks.z);`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `// Painterly Studio Ghibli sunlit hill-crest warmth + height-aware aerial perspective atmospheric depth!
+         float camDist = length(cameraPosition - vWorldP);
+         float aerial = smoothstep(190.0, 740.0, camDist) * (1.0 - smoothstep(45.0, 145.0, vWorldP.y) * 0.42);
+         vec3 hazeCol = mix(vec3(0.56, 0.72, 0.88), vec3(0.95, 0.74, 0.50), clamp(1.0 - vWorldP.y / 95.0, 0.15, 0.82));
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeCol * 0.62, aerial * 0.48);
+         #include <dithering_fragment>`
       );
   };
 

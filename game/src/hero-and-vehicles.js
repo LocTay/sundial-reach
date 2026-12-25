@@ -192,7 +192,17 @@ export function createArticulatedExplorer(scene, pbr) {
   root.add(bodyRig);
 
   const tunicMat = new THREE.MeshStandardMaterial({ color: 0x1e5c68, roughness: 0.68 });
-  const mantleMat = new THREE.MeshStandardMaterial({ color: 0xc93b2e, roughness: 0.65, side: THREE.DoubleSide });
+  const mantleMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: pbr.cloak.map,
+    bumpMap: pbr.cloak.bumpMap,
+    bumpScale: 0.35,
+    roughness: 0.62,
+    emissive: new THREE.Color(0x3a0e0a),
+    emissiveIntensity: 0.16,
+    side: THREE.DoubleSide,
+  });
+  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc93b2e, roughness: 0.64, side: THREE.DoubleSide });
   const leatherMat = new THREE.MeshStandardMaterial({
     color: 0x5c3920,
     map: pbr.timber.map,
@@ -200,7 +210,13 @@ export function createArticulatedExplorer(scene, pbr) {
   });
   const trouserMat = new THREE.MeshStandardMaterial({ color: 0x3b352e, roughness: 0.8 });
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c59e, roughness: 0.64 });
-  const strawMat = new THREE.MeshStandardMaterial({ color: 0xe6c47a, roughness: 0.76 });
+  const strawMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3d4,
+    map: pbr.straw.map,
+    bumpMap: pbr.straw.bumpMap,
+    bumpScale: 0.35,
+    roughness: 0.74,
+  });
   const brassMat = new THREE.MeshStandardMaterial({
     color: 0xf4be52,
     metalness: 0.85,
@@ -244,10 +260,17 @@ export function createArticulatedExplorer(scene, pbr) {
   const hatCrown = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), strawMat);
   hatCrown.position.y = 0.16;
   hatCrown.scale.set(1.0, 0.92, 1.0);
-  const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.032, 6, 16), mantleMat);
+  const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.032, 6, 16), crimsonMat);
   hatBand.rotation.x = Math.PI / 2 - 0.08;
   hatBand.position.y = 0.17;
-  headGroup.add(head, hatBrim, hatCrown, hatBand);
+  // Twin trailing crimson hat ribbons at the back of the woven sunhat
+  const hatTailL = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.34), crimsonMat);
+  hatTailL.position.set(-0.08, 0.02, -0.34);
+  hatTailL.rotation.set(0.32, 0.12, 0.16);
+  const hatTailR = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.28), crimsonMat);
+  hatTailR.position.set(0.07, 0.04, -0.34);
+  hatTailR.rotation.set(0.36, -0.14, -0.18);
+  headGroup.add(head, hatBrim, hatCrown, hatBand, hatTailL, hatTailR);
   bodyRig.add(headGroup);
 
   // Cartographer Leather Backpack + Rolled Map Scroll + Glowing Brass Wayfinder Lantern (-Z = back!)
@@ -278,18 +301,21 @@ export function createArticulatedExplorer(scene, pbr) {
   pack.add(bag, scroll, scrollCapL, scrollCapR, lanternArm, lanternOrb, lanternLight);
   bodyRig.add(pack);
 
-  // Sweeping Layered Asymmetric Adventurer Travel Cloak with Gilded Gold Hem Trim (-Z drape!)
+  // Sweeping Layered Embroidered Cartographer Cloak (UV-centered sun-astrolabe crest on back!) + Gilded Hem Trim!
   const cloakPivot = new THREE.Group();
   cloakPivot.position.set(0, 1.64, -0.22);
-  const capeGeo = new THREE.CylinderGeometry(0.32, 0.62, 1.08, 10, 4, true, Math.PI * 0.58, Math.PI * 0.84);
+  const capeGeo = new THREE.CylinderGeometry(0.32, 0.62, 1.12, 14, 4, true, Math.PI * 0.56, Math.PI * 0.88);
   const capeMesh = new THREE.Mesh(capeGeo, mantleMat);
-  capeMesh.position.y = -0.52;
+  capeMesh.position.y = -0.54;
+  const collarTrim = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.045, 6, 16), brassMat);
+  collarTrim.rotation.x = Math.PI / 2;
+  collarTrim.position.y = -0.02;
   const goldHem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.60, 0.63, 0.08, 10, 1, true, Math.PI * 0.58, Math.PI * 0.84),
+    new THREE.CylinderGeometry(0.60, 0.63, 0.075, 14, 1, true, Math.PI * 0.56, Math.PI * 0.88),
     brassMat
   );
-  goldHem.position.y = -1.04;
-  cloakPivot.add(capeMesh, goldHem);
+  goldHem.position.y = -1.07;
+  cloakPivot.add(capeMesh, collarTrim, goldHem);
   bodyRig.add(cloakPivot);
 
   // Flowing Multi-Segment Crimson Wind Scarf trailing toward -Z!
@@ -302,7 +328,7 @@ export function createArticulatedExplorer(scene, pbr) {
     } else {
       segPivot.position.set(0, -0.05, -0.34);
     }
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.24 - s * 0.03, 0.38), mantleMat);
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.24 - s * 0.03, 0.38), crimsonMat);
     cloth.rotation.x = Math.PI * 0.42;
     cloth.position.z = -0.18;
     segPivot.add(cloth);
@@ -490,11 +516,13 @@ export function createTrimaranWindskiff(scene, pbr, startCfg = { x: -164, z: 144
     envMap: pbr.envMap,
   });
   const sailMat = new THREE.MeshStandardMaterial({
-    color: 0xfff7e6,
+    color: 0xfff8ea,
     map: pbr.sail.map,
     bumpMap: pbr.sail.bumpMap,
-    bumpScale: 0.32,
-    roughness: 0.66,
+    bumpScale: 0.28,
+    roughness: 0.62,
+    emissive: new THREE.Color(0x523c1a),
+    emissiveIntensity: 0.20, // warm backlit sunlit canvas sail translucency!
     side: THREE.DoubleSide,
   });
   const runeGlow = new THREE.MeshBasicMaterial({ color: 0x5ff7e2 });

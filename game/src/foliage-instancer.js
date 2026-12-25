@@ -20,32 +20,81 @@ export function buildFoliageAndProps(scene, pbr) {
   const dummy = new THREE.Object3D();
 
   // ---------------------------------------------------------------------------
-  // 1. MULTI-BIOME 3D FOREST GROVES (780 Instanced Trees: Umbrella Pines, Cypresses & Snow Firs)
+  // 1. MULTI-BIOME 3D FOREST GROVES (Ghibli Stylized Subsurface-Lit Canopies + Mediterranean Blossoms!)
   // ---------------------------------------------------------------------------
+  const canopyUniformTime = { value: 0 };
+
+  // Inject Studio Ghibli painterly sunlit canopy translucency, leaf-cluster dapple & gentle breeze sway!
+  function applyGhibliFoliageShader(mat, warmTintHex = 0x7cb844) {
+    const warmCol = new THREE.Color(warmTintHex);
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uCanopyTime = canopyUniformTime;
+      shader.uniforms.uWarmTip = { value: warmCol };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nuniform float uCanopyTime;\nvarying vec3 vCanopyLocal;\nvarying vec3 vCanopyWorld;`)
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           vCanopyLocal = position;
+           vec4 instOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+           #ifdef USE_INSTANCING
+             instOrigin = instanceMatrix * instOrigin;
+           #endif
+           vec4 cWp = modelMatrix * instOrigin;
+           vCanopyWorld = cWp.xyz + position;
+           float gust = sin(uCanopyTime * 1.9 + cWp.x * 0.09 + cWp.z * 0.08 + position.y) * 0.14;
+           transformed.x += gust * smoothstep(-1.5, 2.0, position.y);`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nuniform vec3 uWarmTip;\nvarying vec3 vCanopyLocal;\nvarying vec3 vCanopyWorld;`)
+        .replace(
+          '#include <dithering_fragment>',
+          `// Painterly Studio Ghibli sunlit crown glow & soft leaf translucency (eliminates muddy black tree undersides!)
+           float crownLift = clamp(vCanopyLocal.y * 0.35 + 0.55, 0.0, 1.0);
+           float dapple = 0.88 + 0.16 * sin(vCanopyWorld.x * 1.9 + vCanopyWorld.z * 1.7) * cos(vCanopyWorld.y * 2.1);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 1.18 + uWarmTip * 0.16, crownLift * 0.58) * dapple;
+           gl_FragColor.rgb += uWarmTip * 0.065 * (1.0 - crownLift);
+           #include <dithering_fragment>`
+        );
+    };
+  }
+
   const trunkMat = new THREE.MeshStandardMaterial({
-    color: 0x6d482b,
+    color: 0x765032,
     map: pbr.timber.map,
     bumpMap: pbr.timber.bumpMap,
-    bumpScale: 0.6,
-    roughness: 0.86,
-  });
-  const pineCanopyMat = new THREE.MeshStandardMaterial({
-    color: 0x3f7836,
-    bumpMap: pbr.grass.bumpMap,
     bumpScale: 0.55,
-    roughness: 0.82,
-  });
-  const cypressMat = new THREE.MeshStandardMaterial({
-    color: 0x2f6332,
-    bumpMap: pbr.grass.bumpMap,
-    bumpScale: 0.45,
     roughness: 0.84,
   });
-  const snowFirMat = new THREE.MeshStandardMaterial({
-    color: 0xdcebe8,
+  const pineCanopyMat = new THREE.MeshStandardMaterial({
+    color: 0x4b873e,
+    bumpMap: pbr.grass.bumpMap,
+    bumpScale: 0.45,
+    roughness: 0.78,
+  });
+  applyGhibliFoliageShader(pineCanopyMat, 0x9ed64e);
+
+  const cypressMat = new THREE.MeshStandardMaterial({
+    color: 0x356e3a,
     bumpMap: pbr.grass.bumpMap,
     bumpScale: 0.4,
+    roughness: 0.80,
+  });
+  applyGhibliFoliageShader(cypressMat, 0x6ea84c);
+
+  const blossomMat = new THREE.MeshStandardMaterial({
+    color: 0xe6658c,
+    bumpMap: pbr.grass.bumpMap,
+    bumpScale: 0.35,
     roughness: 0.72,
+  });
+  applyGhibliFoliageShader(blossomMat, 0xffb2c8);
+
+  const snowFirMat = new THREE.MeshStandardMaterial({
+    color: 0xe4f1f4,
+    bumpMap: pbr.grass.bumpMap,
+    bumpScale: 0.35,
+    roughness: 0.68,
   });
 
   const umbrellaSpots = [];
@@ -228,6 +277,50 @@ export function buildFoliageAndProps(scene, pbr) {
     });
     group.add(fTrunk, fTier1, fTier2, fTier3, fSnowCap);
   }
+
+  // D) Blooming Mediterranean Bougainvillea & Golden Mimosa Trees accenting Harbor & Citadel hillsides!
+  const blossomCoords = [
+    { x: -188, z: 144, s: 0.92, col: 0xe85a88 },
+    { x: -162, z: 162, s: 0.86, col: 0xf4b844 },
+    { x: -172, z: 184, s: 0.94, col: 0xe85a88 },
+    { x: -124, z: 102, s: 0.96, col: 0xf4b844 },
+    { x: -96, z: 68, s: 0.92, col: 0xe85a88 },
+    { x: -46, z: 42, s: 1.05, col: 0xf4b844 },
+    { x: 34, z: 12, s: 1.02, col: 0xe85a88 },
+    { x: 228, z: 212, s: 0.95, col: 0xe85a88 },
+    { x: 266, z: 188, s: 0.92, col: 0xf4b844 },
+  ];
+  const bTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.34, 4.4, 7), trunkMat, blossomCoords.length);
+  const bCrown1 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), blossomMat, blossomCoords.length);
+  const bCrown2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.65, 1), blossomMat, blossomCoords.length);
+  bTrunkInst.castShadow = true;
+  bCrown1.castShadow = true;
+  bCrown2.castShadow = true;
+  const bCol = new THREE.Color();
+  blossomCoords.forEach((bc, i) => {
+    const by = Math.max(2.2, sampleContinentalHeight(bc.x, bc.z));
+    const s = bc.s;
+    dummy.position.set(bc.x, by + 2.0 * s, bc.z);
+    dummy.rotation.set(0, i * 1.1, 0);
+    dummy.scale.setScalar(s);
+    dummy.updateMatrix();
+    bTrunkInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(bc.x, by + 4.3 * s, bc.z);
+    dummy.scale.set(s * 1.32, s * 0.76, s * 1.24);
+    dummy.updateMatrix();
+    bCrown1.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(bc.x + 0.65 * s, by + 5.1 * s, bc.z - 0.4 * s);
+    dummy.scale.set(s * 1.12, s * 0.72, s * 1.08);
+    dummy.updateMatrix();
+    bCrown2.setMatrixAt(i, dummy.matrix);
+
+    bCol.setHex(bc.col);
+    bCrown1.setColorAt(i, bCol);
+    bCrown2.setColorAt(i, bCol.clone().offsetHSL(0.01, 0.04, 0.08));
+  });
+  group.add(bTrunkInst, bCrown1, bCrown2);
 
   // ---------------------------------------------------------------------------
   // 2. 5,200 GPU WIND-SWAYING 3D GRASS & WILDFLOWER TUFTS
@@ -501,6 +594,7 @@ export function buildFoliageAndProps(scene, pbr) {
     shards,
     updateFoliage(elapsed) {
       grassUniformTime.value = elapsed;
+      canopyUniformTime.value = elapsed;
       for (const s of shards) {
         if (s.collected) continue;
         s.holder.position.y = s.baseY + Math.sin(elapsed * 2.5 + s.index) * 0.42;

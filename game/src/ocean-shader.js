@@ -179,6 +179,17 @@ const OCEAN_FRAG = `
     float specBroad   = pow(max(dot(N, H), 0.0), 36.0) * 0.20 * sunLit;
     waterCol += uSunColor * (specDiamond + specBroad);
 
+    // Amber Gorge Canyon River: warm golden-sunset reflection + rushing whitewater current streaks beneath Viaduct!
+    float canyonDist = length(vWorldPos.xz - vec2(275.0, -175.0));
+    float canyonMask = 1.0 - smoothstep(45.0, 108.0, canyonDist);
+    if (canyonMask > 0.01) {
+      float flowStreak = vnoise(vec2((vWorldPos.x * 0.82 - vWorldPos.z * 0.55) * 0.28, (vWorldPos.x * 0.55 + vWorldPos.z * 0.82) * 0.09 - uTime * 1.85));
+      float rapidRibbon = smoothstep(0.56, 0.86, flowStreak) * (0.45 + 0.55 * shallowMask);
+      vec3 sunsetBounce = uSunColor * 0.28 * (0.35 + 0.65 * fresnel);
+      waterCol += sunsetBounce * canyonMask;
+      waterCol = mix(waterCol, vec3(0.95, 0.99, 1.0), rapidRibbon * canyonMask * 0.52);
+    }
+
     // Organic lacy Mediterranean shoreline surf breakup (eliminates solid hard white shoreline strips!)
     float lacy = vnoise(vWorldPos.xz * 0.36 + vec2(uTime * 0.35, -uTime * 0.28)) * 0.65
                + vnoise(vWorldPos.xz * 0.85 - vec2(uTime * 0.55, uTime * 0.40)) * 0.35;

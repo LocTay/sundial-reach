@@ -306,7 +306,98 @@ export function createProceduralNormalAndAlbedoMaps(renderer) {
     ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
   });
 
-  // 8. PMREM Metallic Sky/Sun Reflection Environment Cubemap
+  // 8. Woven Crimson Cartographer Cloak with Embroidered Golden Sundial Compass Crest
+  const cloak = createCanvasPair(256, (ctx, bCtx, S) => {
+    const rnd = seeded(7707);
+    const grad = ctx.createLinearGradient(0, 0, 0, S);
+    grad.addColorStop(0, '#c63b2d');
+    grad.addColorStop(0.75, '#a82c24');
+    grad.addColorStop(1, '#841e1b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, S, S);
+    bCtx.fillStyle = '#808080';
+    bCtx.fillRect(0, 0, S, S);
+
+    // Subtle woven wool fabric crosshatch grain
+    ctx.strokeStyle = 'rgba(255, 224, 180, 0.08)';
+    bCtx.strokeStyle = '#9a9a9a';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < S; i += 4) {
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(S, i); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, S); ctx.stroke();
+      if (i % 8 === 0) {
+        bCtx.beginPath(); bCtx.moveTo(0, i); bCtx.lineTo(S, i); bCtx.stroke();
+      }
+    }
+
+    // Ornate gilded Greek-key & diamond embroidered border along cloak hem
+    ctx.fillStyle = '#f2c155';
+    ctx.fillRect(0, S - 28, S, 6);
+    ctx.fillRect(0, S - 10, S, 5);
+    for (let x = 8; x < S; x += 20) {
+      ctx.beginPath();
+      ctx.moveTo(x, S - 20);
+      ctx.lineTo(x + 6, S - 15);
+      ctx.lineTo(x, S - 11);
+      ctx.lineTo(x - 6, S - 15);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Embroidered Golden Sun-Astrolabe Emblem centered on the Explorer's back
+    const cx = S * 0.5;
+    const cy = S * 0.44;
+    ctx.strokeStyle = '#f8d274';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#f8d274';
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const len = i % 2 === 0 ? 44 : 28;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, -len);
+      ctx.lineTo(5, -8);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-5, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    bCtx.strokeStyle = '#ececec';
+    bCtx.lineWidth = 4;
+    bCtx.beginPath(); bCtx.arc(cx, cy, 34, 0, Math.PI * 2); bCtx.stroke();
+    // Subtle sun-fade noise
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = 'rgba(255, 220, 170, 0.04)';
+      ctx.fillRect(rnd() * S, rnd() * S, 8, 8);
+    }
+  });
+
+  // 9. Braided Golden Mediterranean Straw Weave (for Explorer & Keeper sunhats)
+  const straw = createCanvasPair(128, (ctx, bCtx, S) => {
+    const rnd = seeded(8808);
+    ctx.fillStyle = '#e7c57c';
+    ctx.fillRect(0, 0, S, S);
+    bCtx.fillStyle = '#808080';
+    bCtx.fillRect(0, 0, S, S);
+    for (let r = 0; r < S; r += 6) {
+      const shade = 216 + Math.round((rnd() - 0.5) * 26);
+      ctx.fillStyle = `rgb(${shade + 18}, ${shade - 8}, ${shade - 72})`;
+      ctx.fillRect(0, r, S, 4);
+      ctx.fillStyle = 'rgba(130, 88, 34, 0.25)';
+      ctx.fillRect(0, r + 4, S, 2);
+      bCtx.fillStyle = '#d4d4d4';
+      bCtx.fillRect(0, r, S, 4);
+      bCtx.fillStyle = '#404040';
+      bCtx.fillRect(0, r + 4, S, 2);
+    }
+  }, 2, 2);
+
+  // 10. PMREM Metallic Sky/Sun Reflection Environment Cubemap
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   envScene.add(
@@ -333,5 +424,5 @@ export function createProceduralNormalAndAlbedoMaps(renderer) {
   const envMap = pmrem.fromScene(envScene).texture;
   pmrem.dispose();
 
-  return { grass, cliff, cobble, masonry, roof, timber, sail, envMap };
+  return { grass, cliff, cobble, masonry, roof, timber, sail, cloak, straw, envMap };
 }

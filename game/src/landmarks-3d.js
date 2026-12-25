@@ -276,51 +276,105 @@ export function buildAllMonumentDistricts(scene, pbr) {
     return wf;
   }
 
-  // Helper: Mediterranean Half-Timbered Harbor Villa
-  function createHarborVilla(w, h, d, roofOverhang = 0.7, accentColor = 0xc93b2e) {
+  // Helper: Handcrafted Mediterranean Half-Timbered Harbor Villa (framed mullioned windows, wooden shutters & bougainvillea flower-boxes!)
+  const matBougainvillea = new THREE.MeshStandardMaterial({ color: 0xe34c7d, roughness: 0.72, emissive: new THREE.Color(0x3a0c1c), emissiveIntensity: 0.22 });
+  const matVineLeaf = new THREE.MeshStandardMaterial({ color: 0x3f8034, roughness: 0.80 });
+
+  function createHarborVilla(w, h, d, roofOverhang = 0.85, accentColor = 0xc93b2e) {
     const villa = new THREE.Group();
-    const groundH = h * 0.46;
-    const upperH = h * 0.54;
+    const groundH = h * 0.44;
+    const upperH = h * 0.56;
 
     const base = new THREE.Mesh(new THREE.BoxGeometry(w, groundH, d), matStone);
     base.position.y = groundH * 0.5;
     villa.add(base);
 
-    // Overhanging upper plaster story with timber framing
-    const uw = w + 0.55;
-    const ud = d + 0.55;
+    // Overhanging upper sun-warmed plaster story with timber framing & diagonal half-timber braces
+    const uw = w + 0.62;
+    const ud = d + 0.62;
     const upper = new THREE.Mesh(new THREE.BoxGeometry(uw, upperH, ud), matWarmPlaster);
     upper.position.y = groundH + upperH * 0.5;
     villa.add(upper);
 
-    // Corner timber beams + horizontal belt beam
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(uw + 0.14, 0.28, ud + 0.14), matTimber);
-    belt.position.y = groundH + 0.05;
-    villa.add(belt);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(uw + 0.22, 0.34, ud + 0.22), matTimber);
+    belt.position.y = groundH + 0.06;
+    const eaveTrim = new THREE.Mesh(new THREE.BoxGeometry(uw + 0.34, 0.28, ud + 0.34), matTimber);
+    eaveTrim.position.y = h - 0.08;
+    villa.add(belt, eaveTrim);
 
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, upperH, 0.28), matTimber);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, upperH, 0.32), matTimber);
         post.position.set(sx * (uw * 0.5 - 0.1), groundH + upperH * 0.5, sz * (ud * 0.5 - 0.1));
         villa.add(post);
       }
     }
 
-    // Glowing amber windows on front & back
+    const shutterMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.68 });
+
+    // Detailed Framed Mullioned Mediterranean Windows + Colorful Shutters + Overflowing Bougainvillea Flower-Boxes!
     const winCols = Math.max(2, Math.round(w / 2.6));
     for (let c = 0; c < winCols; c++) {
       const wx = -uw * 0.32 + (winCols > 1 ? (c / (winCols - 1)) * (uw * 0.64) : 0);
       for (const sz of [-1, 1]) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.15), matWindowGlow);
-        win.userData.noShadow = true;
-        win.position.set(wx, groundH + upperH * 0.52, sz * (ud * 0.5 + 0.03));
-        if (sz < 0) win.rotation.y = Math.PI;
-        villa.add(win);
+        const faceZ = sz * (ud * 0.5 + 0.04);
+        const wy = groundH + upperH * 0.52;
+
+        // Recessed dark timber window frame + horizontal & vertical mullions
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.44, 0.12), matTimber);
+        frame.position.set(wx, wy, faceZ);
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.24), matWindowGlow);
+        glass.userData.noShadow = true;
+        glass.position.set(wx, wy, faceZ + sz * 0.068);
+        if (sz < 0) glass.rotation.y = Math.PI;
+        const mulV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.26, 0.08), matTimber);
+        mulV.position.set(wx, wy, faceZ + sz * 0.065);
+        const mulH = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.08, 0.08), matTimber);
+        mulH.position.set(wx, wy + 0.08, faceZ + sz * 0.065);
+
+        // Twin painted Mediterranean wooden shutters flanking each window
+        const shutL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.38, 0.09), shutterMat);
+        shutL.position.set(wx - 0.72, wy, faceZ + sz * 0.03);
+        const shutR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.38, 0.09), shutterMat);
+        shutR.position.set(wx + 0.72, wy, faceZ + sz * 0.03);
+
+        // Terracotta window box overflowing with emerald leaves & vibrant magenta bougainvillea blossoms!
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.24, 0.36), matTerracotta);
+        box.position.set(wx, wy - 0.80, faceZ + sz * 0.16);
+        const bloomL = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), matBougainvillea);
+        bloomL.position.set(wx - 0.32, wy - 0.62, faceZ + sz * 0.24);
+        const bloomC = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), matVineLeaf);
+        bloomC.position.set(wx, wy - 0.64, faceZ + sz * 0.22);
+        const bloomR = new THREE.Mesh(new THREE.IcosahedronGeometry(0.20, 0), matBougainvillea);
+        bloomR.position.set(wx + 0.34, wy - 0.62, faceZ + sz * 0.24);
+
+        villa.add(frame, glass, mulV, mulH, shutL, shutR, box, bloomL, bloomC, bloomR);
       }
     }
 
-    // Pitched 4-sided terracotta hip/pyramid roof + chimney
-    const roofH = Math.min(w, d) * 0.44 + 1.1;
+    // Also add framed side-wall windows along +X / -X faces so villas viewed obliquely look richly detailed!
+    for (const sx of [-1, 1]) {
+      const faceX = sx * (uw * 0.5 + 0.04);
+      const wy = groundH + upperH * 0.52;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.44, 1.12), matTimber);
+      frame.position.set(faceX, wy, 0);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.24), matWindowGlow);
+      glass.userData.noShadow = true;
+      glass.position.set(faceX + sx * 0.068, wy, 0);
+      glass.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const shutA = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.36, 0.32), shutterMat);
+      shutA.position.set(faceX + sx * 0.03, wy, -0.72);
+      const shutB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.36, 0.32), shutterMat);
+      shutB.position.set(faceX + sx * 0.03, wy, 0.72);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 1.24), matTerracotta);
+      box.position.set(faceX + sx * 0.16, wy - 0.80, 0);
+      const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), matBougainvillea);
+      bloom.position.set(faceX + sx * 0.24, wy - 0.62, 0);
+      villa.add(frame, glass, shutA, shutB, box, bloom);
+    }
+
+    // Pitched 4-sided terracotta hip roof + stone chimney
+    const roofH = Math.min(w, d) * 0.44 + 1.15;
     const roof = new THREE.Mesh(
       new THREE.ConeGeometry(Math.hypot(uw + roofOverhang, ud + roofOverhang) * 0.52, roofH, 4),
       matTerracotta
@@ -330,20 +384,24 @@ export function buildAllMonumentDistricts(scene, pbr) {
     roof.position.y = h + roofH * 0.48;
     villa.add(roof);
 
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.75, roofH * 0.85, 0.75), matStone);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.78, roofH * 0.85, 0.78), matStone);
     chimney.position.set(w * 0.24, h + roofH * 0.55, -d * 0.18);
     villa.add(chimney);
 
-    // Colorful shutters / awning over ground arched doorway
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, groundH * 0.68, 0.22), matTimber);
-    door.position.set(0, groundH * 0.34, d * 0.5 + 0.04);
+    // Timber doorway + striped Mediterranean awning
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.35, groundH * 0.70, 0.24), matTimber);
+    door.position.set(0, groundH * 0.35, d * 0.5 + 0.04);
     villa.add(door);
 
-    const awningMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.7 });
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 1.25), awningMat);
-    awning.position.set(0, groundH * 0.76, d * 0.5 + 0.55);
-    awning.rotation.x = 0.26;
-    villa.add(awning);
+    for (let s = 0; s < 5; s++) {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.14, 1.35),
+        s % 2 === 0 ? shutterMat : matWarmPlaster
+      );
+      strip.position.set(-1.12 + s * 0.56, groundH * 0.78, d * 0.5 + 0.60);
+      strip.rotation.x = 0.28;
+      villa.add(strip);
+    }
 
     return villa;
   }
@@ -495,15 +553,18 @@ export function buildAllMonumentDistricts(scene, pbr) {
     spireTip.position.y = 50.0;
     citadel.add(spireTip);
 
-    // 3 Giant Rotating Gilded Armillary Rings + Sun Core
+    // 3 Giant Rotating Gilded Armillary Rings + Sun Core + Radiant Golden Volumetric Solar Corona!
     const armillaryPivot = new THREE.Vector3(0, 42.5, 0);
     const sunCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(2.3, 1),
-      new THREE.MeshBasicMaterial({ color: 0xffe89c })
+      new THREE.OctahedronGeometry(2.4, 1),
+      new THREE.MeshBasicMaterial({ color: 0xfff0b2 })
     );
     sunCore.userData.noShadow = true;
     sunCore.position.copy(armillaryPivot);
-    citadel.add(sunCore);
+    const solarCorona = new THREE.Sprite(matLanternHalo);
+    solarCorona.position.copy(armillaryPivot);
+    solarCorona.scale.set(34, 34, 1);
+    citadel.add(sunCore, solarCorona);
 
     const ringRadii = [10.8, 8.3, 5.9];
     ringRadii.forEach((rad, idx) => {
@@ -744,28 +805,42 @@ export function buildAllMonumentDistricts(scene, pbr) {
     frontStallR.rotation.y = -2.35;
     promenade.add(frontStallR);
 
-    // Ornate Fluted Mediterranean Stone & Timber Harbor Portal spanning over the Causeway (frames Great Sundial Citadel cleanly!)
+    // Ornate Sculpted Mediterranean Limestone Harbor Gate Pylons + Bougainvillea Vines + Festive Lantern & Pennant Garland!
     const portal = new THREE.Group();
     const pY = sampleContinentalHeight(-176, 163);
     portal.position.set(-176, pY - 0.2, 163);
     portal.rotation.y = Math.PI * 0.75;
     for (const sx of [-7.8, 7.8]) {
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.4, 1.55), matStone);
-      plinth.position.set(sx, 0.7, 0);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.64, 7.6, 10), matWarmPlaster);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 1.7), matStone);
+      plinth.position.set(sx, 0.75, 0);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.66, 7.5, 12), matStone);
       col.position.set(sx, 5.2, 0);
-      const bandMid = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.32, 10), matGold);
-      bandMid.position.set(sx, 5.1, 0);
-      const capital = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.55, 1.45), matStone);
+      const bandLow = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.09, 6, 16), matGold);
+      bandLow.rotation.x = Math.PI / 2;
+      bandLow.position.set(sx, 2.2, 0);
+      const bandMid = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.10, 6, 16), matGold);
+      bandMid.rotation.x = Math.PI / 2;
+      bandMid.position.set(sx, 5.4, 0);
+      const capital = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.58, 1.58), matStone);
       capital.position.set(sx, 9.15, 0);
-      const roofCap = new THREE.Mesh(new THREE.ConeGeometry(1.18, 1.35, 4), matTerracotta);
+      const roofCap = new THREE.Mesh(new THREE.ConeGeometry(1.24, 1.35, 4), matTerracotta);
       roofCap.rotation.y = Math.PI / 4;
       roofCap.position.set(sx, 10.1, 0);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), matGold);
-      finial.position.set(sx, 10.85, 0);
-      portal.add(plinth, col, bandMid, capital, roofCap, finial);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matGold);
+      finial.position.set(sx, 10.88, 0);
+      portal.add(plinth, col, bandLow, bandMid, capital, roofCap, finial);
+
+      // Climbing Mediterranean bougainvillea blossoms & emerald vine tufts wrapping each harbor pillar!
+      for (let b = 0; b < 5; b++) {
+        const ang = b * 1.15 + (sx > 0 ? 0.5 : 2.1);
+        const by = 2.0 + b * 1.35;
+        const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), b % 2 === 0 ? matBougainvillea : matVineLeaf);
+        leaf.position.set(sx + Math.cos(ang) * 0.62, by, Math.sin(ang) * 0.62);
+        portal.add(leaf);
+      }
     }
-    // Catenary bronze rope cable connecting both Harbor Portal pillars through ornate brass lanterns + delicate warm halos!
+    // Catenary bronze rope cable connecting both Harbor Portal pillars through ornate brass lanterns + festive pennants!
+    const pennantColors = [0xc93b2e, 0xe8a838, 0x2c7ea8, 0xd85c78];
     const ropePts = [];
     for (let g = 0; g < 9; g++) {
       const t = g / 8;
@@ -787,6 +862,23 @@ export function buildAllMonumentDistricts(scene, pbr) {
       lanternHolder.add(cap, orb, halo);
       portal.add(lanternHolder);
       animated.lanternGarlands.push({ mesh: lanternHolder, baseY: 8.72 - sag, phase: g * 0.65 });
+
+      // Festive triangular harbor bunting pennant halfway between lanterns
+      if (g < 8) {
+        const mt = (g + 0.5) / 8;
+        const mx = -7.1 + mt * 14.2;
+        const msag = Math.sin(mt * Math.PI) * 1.15;
+        const flagMat = new THREE.MeshStandardMaterial({
+          color: pennantColors[g % pennantColors.length],
+          roughness: 0.65,
+          side: THREE.DoubleSide,
+        });
+        const flag = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 3), flagMat);
+        flag.rotation.x = Math.PI;
+        flag.scale.set(1.0, 1.0, 0.12);
+        flag.position.set(mx, 8.76 - msag, 0);
+        portal.add(flag);
+      }
     }
     const ropeCurve = new THREE.CatmullRomCurve3(ropePts);
     const ropeMesh = new THREE.Mesh(
@@ -917,6 +1009,43 @@ export function buildAllMonumentDistricts(scene, pbr) {
     wfRight.position.set(22.2, 0.0, 2.2);
     viaduct.add(wfRight);
 
+    // Sculpted Sandstone Cornice Band & Gilded Spandrel Medallions + Terraced Red-Rock Riverbank Boulders!
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(totalLen + 1.2, 0.72, 8.3), matStone);
+    cornice.position.set(0, deckY + 0.15, 0);
+    viaduct.add(cornice);
+
+    for (let v = -3; v <= 3; v++) {
+      const vxPos = v * 14.8;
+      // Gilded bronze sun-medallion set cleanly into each Roman bridge spandrel
+      const medallion = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.14, 6, 16), matGold);
+      medallion.position.set(vxPos - 7.4, deckY - 3.0, 3.45);
+      viaduct.add(medallion);
+    }
+
+    // Rugged Terraced Red-Rock Canyon Riverbank Boulders breaking up the river shoreline naturally!
+    const canyonBoulderMat = new THREE.MeshStandardMaterial({
+      color: 0xb86642,
+      map: pbr.cliff.map,
+      bumpMap: pbr.cliff.bumpMap,
+      bumpScale: 0.9,
+      roughness: 0.84,
+    });
+    const bankSpots = [
+      [-34, 1.8, 12, 5.2, 3.2, 4.4],
+      [-28, 1.2, 24, 4.4, 2.4, 3.8],
+      [-30, 1.4, -14, 4.8, 2.8, 4.0],
+      [34, 1.8, 13, 5.4, 3.3, 4.2],
+      [29, 1.2, 25, 4.2, 2.3, 3.6],
+      [31, 1.4, -13, 4.8, 2.9, 4.2],
+    ];
+    for (const [bx, by, bz, sx, sy, sz] of bankSpots) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), canyonBoulderMat);
+      rock.position.set(bx, by, bz);
+      rock.scale.set(sx, sy, sz);
+      rock.rotation.set(0.2, bx * 0.3, 0.1);
+      viaduct.add(rock);
+    }
+
     // Lush Organic Hanging Botanical Vine Cascades & Sculpted Roman Bronze Fire Braziers along Viaduct Parapets!
     const ivyDark = new THREE.MeshStandardMaterial({ color: 0x2f682e, roughness: 0.85 });
     const ivySun = new THREE.MeshStandardMaterial({ color: 0x5c963b, roughness: 0.80 });
@@ -1035,7 +1164,10 @@ export function buildAllMonumentDistricts(scene, pbr) {
     );
     lanternCore.userData.noShadow = true;
     lanternCore.position.y = galleryY + 2.2;
-    lh.add(lanternCore);
+    const lhFlare = new THREE.Sprite(matLanternHalo);
+    lhFlare.position.y = galleryY + 2.2;
+    lhFlare.scale.set(14, 14, 1);
+    lh.add(lanternCore, lhFlare);
 
     const cupola = new THREE.Mesh(new THREE.SphereGeometry(2.45, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), matCopper);
     cupola.position.y = galleryY + 3.8;
@@ -1072,25 +1204,48 @@ export function buildAllMonumentDistricts(scene, pbr) {
 
     worldGroup.add(lh);
 
-    // Dramatic Continuous Sculpted Lofted Sun-Bleached Mediterranean Limestone Sea-Arch with Blended Emerald Moss Crest & Coastal Pines (134, 208)!
+    // Dramatic Continuous Sculpted Lofted Sun-Bleached Mediterranean Limestone Sea-Arch with Turquoise Lagoon Bounce-Light & Ghibli Coastal Pines (134, 208)!
     const archGroup = new THREE.Group();
     archGroup.position.set(134, -2.0, 208);
     archGroup.rotation.y = 1.55;
+    const archCausticTime = { value: 0 };
+    animated.archCausticTime = archCausticTime;
     const rockMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: pbr.cliff.map,
       bumpMap: pbr.cliff.bumpMap,
-      bumpScale: 0.78,
-      roughness: 0.78,
-      emissive: new THREE.Color(0x524634),
+      bumpScale: 0.72,
+      roughness: 0.76,
+      emissive: new THREE.Color(0x5a4c36),
       emissiveIntensity: 0.34,
     });
+    rockMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uArchTime = archCausticTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vArchWPos;\nvarying vec3 vArchWNorm;`)
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>\nvArchWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArchWNorm = normalize(mat3(modelMatrix) * objectNormal);`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nuniform float uArchTime;\nvarying vec3 vArchWPos;\nvarying vec3 vArchWNorm;`)
+        .replace(
+          '#include <dithering_fragment>',
+          `// Shimmering turquoise lagoon caustic bounce lighting strictly under the limestone arch vault (keeps outer karst sunlit golden-cream!)
+           float underMask = smoothstep(-0.05, 0.72, -vArchWNorm.y) * (1.0 - smoothstep(2.0, 19.0, vArchWPos.y));
+           float caust = 0.55 + 0.45 * sin(vArchWPos.x * 0.55 + uArchTime * 2.2) * cos(vArchWPos.z * 0.62 - uArchTime * 1.9);
+           gl_FragColor.rgb += vec3(0.06, 0.34, 0.38) * underMask * (0.45 + caust * 0.55);
+           #include <dithering_fragment>`
+        );
+    };
     const reefRockMat = new THREE.MeshStandardMaterial({
-      color: 0xe6d6bc,
+      color: 0xecdec4,
       map: pbr.cliff.map,
       bumpMap: pbr.cliff.bumpMap,
-      bumpScale: 0.82,
-      roughness: 0.82,
+      bumpScale: 0.78,
+      roughness: 0.80,
+      emissive: new THREE.Color(0x3a3224),
+      emissiveIntensity: 0.24,
     });
 
     const uSegs = 28;
@@ -1172,9 +1327,19 @@ export function buildAllMonumentDistricts(scene, pbr) {
     const archMesh = new THREE.Mesh(loftArchGeo, rockMat);
     archGroup.add(archMesh);
 
-    // Windswept Layered Multi-Cluster Coastal Stone Pines + Weathered Classical Marble Ruin Column atop the mossy ridge!
-    const archPineDark = new THREE.MeshStandardMaterial({ color: 0x2e642d, roughness: 0.82 });
-    const archPineSun = new THREE.MeshStandardMaterial({ color: 0x72b042, roughness: 0.78 });
+    // Windswept Layered Multi-Cluster Sunlit Mediterranean Coastal Pines atop the mossy limestone ridge!
+    const archPineDark = new THREE.MeshStandardMaterial({
+      color: 0x357432,
+      emissive: new THREE.Color(0x163210),
+      emissiveIntensity: 0.36,
+      roughness: 0.80,
+    });
+    const archPineSun = new THREE.MeshStandardMaterial({
+      color: 0x82c248,
+      emissive: new THREE.Color(0x2e4a14),
+      emissiveIntensity: 0.32,
+      roughness: 0.74,
+    });
     for (const [tx, ty, ts] of [[-7.2, archH + 0.1, 0.90], [1.4, archH + 1.3, 1.12], [7.9, archH - 0.3, 0.80]]) {
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * ts, 0.32 * ts, 3.8 * ts, 6), matTimber);
       tr.position.set(tx, ty + 1.5 * ts, 0);
@@ -1533,6 +1698,7 @@ export function buildAllMonumentDistricts(scene, pbr) {
     updateMonuments(dtOrElapsed, maybeElapsed, shadowAngle = -0.85) {
       const elapsed = maybeElapsed !== undefined ? maybeElapsed : dtOrElapsed;
       waterfallUniforms.uTime.value = elapsed;
+      if (animated.archCausticTime) animated.archCausticTime.value = elapsed;
       for (const wf of animated.waterfalls) {
         if (wf.mistPuffs) {
           for (const mp of wf.mistPuffs) {
