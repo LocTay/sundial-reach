@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sundial Reach — Real-Time 3D Open-World Archipelago, Windskiff &amp; Glider</title>
+  <title>Sundial Reach — Rotate the Giant Sundial to Part the Sea with Its Shadow</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -25,10 +25,14 @@
     <header class="top-bar">
       <div class="brand-title">SUNDIAL REACH</div>
       <div class="top-metrics">
+        <div class="metric metric-dial" id="m-dial-btn" title="Rotate Great Sundial Shadow-Tide [Q/R]">
+          <span class="m-label">SHADOW-TIDE [Q/R]</span>
+          <strong id="m-shadow">IV · HARBOR PARTED</strong>
+        </div>
         <div class="metric"><span class="m-label">SUN-RELAYS</span><strong id="m-relays">0 of 5</strong></div>
+        <div class="metric"><span class="m-label">MOON-RELICS</span><strong id="m-relics">0 / 6</strong></div>
         <div class="metric"><span class="m-label">SUN-SHARDS</span><strong id="m-shards">0 / 24</strong></div>
         <div class="metric"><span class="m-label">CAIRNS</span><strong id="m-cairns">1 / 6</strong></div>
-        <div class="metric"><span class="m-label">TRADE WIND</span><strong id="m-wind">15 kt NE</strong></div>
         <div class="metric"><span class="m-label">TRAVEL MODE</span><strong id="m-mode">ON FOOT · 0 m/s</strong></div>
       </div>
     </header>
@@ -78,10 +82,10 @@
     <!-- Bottom Controls & World Scope Footer -->
     <footer class="bottom-bar">
       <div class="controls-text">
-        WASD move · Drag/Mouse look · SHIFT sprint/boost · SPACE jump/glide · E skiff/align · 1 2 3 route · V summon skiff · M atlas · T sun time
+        WASD move · Q/R rotate Sundial Shadow-Tide · SPACE jump/glide · E skiff/align · 1 2 3 route · V summon skiff · M atlas · T sun time
       </div>
       <div class="scope-text">
-        7 3D biomes · 5 sun-relays · 24 sun-shards · 6 cairns · land, sea &amp; sky
+        7 biomes · 4 shadow-tide bridges · 5 relays · 6 moon-relics · 24 shards
       </div>
     </footer>
   </div>
@@ -91,10 +95,13 @@
     <div class="atlas-modal">
       <div class="atlas-modal-head">
         <div>
-          <h2 class="atlas-modal-title">TOPOGRAPHIC ATLAS OF SUNDIAL REACH</h2>
-          <p class="atlas-modal-sub">every district offers three real-time 3D approaches — paved causeway, coral skiff channel, or canyon thermal</p>
+          <h2 class="atlas-modal-title">SUNDIAL SHADOW-TIDE TOPOGRAPHIC ATLAS</h2>
+          <p class="atlas-modal-sub">rotate the Great Sundial [Q/R] — where the Gnomon Shadow falls, the sea parts to expose walkable sunken marble bridges</p>
         </div>
-        <button id="atlas-close-btn" class="atlas-close-btn">Close Chart [M]</button>
+        <div class="atlas-head-actions">
+          <button id="atlas-rotate-btn" class="atlas-close-btn atlas-dial-btn">Rotate Shadow-Tide [R]</button>
+          <button id="atlas-close-btn" class="atlas-close-btn">Close Chart [M]</button>
+        </div>
       </div>
       <div class="atlas-canvas-wrap">
         <canvas id="atlas-canvas" width="1020" height="560"></canvas>
@@ -103,9 +110,9 @@
         <div class="atlas-legend">
           <span><i class="dot dot-you"></i> Explorer</span>
           <span><i class="dot dot-skiff"></i> Windskiff</span>
+          <span><i class="dot dot-shadow"></i> Parted Shadow-Tide Bridge</span>
           <span><i class="dot dot-aligned"></i> Aligned Relay</span>
           <span><i class="dot dot-relay"></i> Unaligned Relay</span>
-          <span><i class="dot dot-route"></i> Active 3D Route</span>
         </div>
         <div id="atlas-route-status" class="atlas-route-status">M close chart · click any landmark district to plot its land, sea &amp; sky routes</div>
       </div>
@@ -115,16 +122,16 @@
   <!-- Title / Start Overlay -->
   <div id="title-overlay" class="title-overlay">
     <div class="title-card">
-      <div class="title-eyebrow">REAL-TIME 3D OPEN-WORLD EXPEDITION · LAND · SEA · SKY</div>
+      <div class="title-eyebrow">3D SHADOW-TIDE OPEN-WORLD EXPEDITION · LAND · SEA · SKY</div>
       <h1 class="title-heading">SUNDIAL REACH</h1>
       <p class="title-tagline">
-        Traverse a sunlit 3D Mediterranean archipelago on foot, carve across caustic coral shoals aboard your
-        trimaran Windskiff, and ride canyon thermals on your Gull-Wing Glider to align the 5 Ancient Sun-Relays.
+        Rotate the Great Sundial's colossal Gnomon Shadow to physically part the turquoise sea and expose sunken marble
+        causeways &amp; Moon-Relics, sail your trimaran Windskiff through sunlit reefs, and ride canyon thermals by Gull-Wing Glider.
       </p>
       <div class="title-features">
-        <div><strong>7 Sculpted 3D Biomes</strong><span>Harbor Town, Citadel, Windmills, Alpine Dome, Roman Viaduct, Lighthouse, Sanctum</span></div>
+        <div><strong>Living Shadow-Tide [Q/R]</strong><span>Sweep the Citadel Shadow across 4 straits to part the sea &amp; unveil sunken bridges</span></div>
         <div><strong>3 Seamless Vehicles</strong><span>On Foot, Sun-Compass Trimaran Windskiff &amp; Gull-Wing Thermal Glider</span></div>
-        <div><strong>Live 3D Route Planner</strong><span>Compare 15 Land, Sea &amp; Sky Paths with In-World Guiding Wind Motes</span></div>
+        <div><strong>7 Sculpted 3D Biomes</strong><span>Harbor Town, Citadel, Windmills, Alpine Dome, Roman Viaduct, Lighthouse, Sanctum</span></div>
       </div>
       <button id="start-btn" class="start-btn">EMBARK INTO SUNDIAL REACH</button>
       <div class="title-controls">WASD Move · Mouse Orbit · Space Jump/Glide · E Board Skiff / Align Relay · 1-2-3 Route · M World Atlas</div>

@@ -115,12 +115,82 @@ export function buildAllMonumentDistricts(scene, pbr) {
     windmillRotors: [],
     lighthouseHead: null,
     citadelBeam: null,
+    citadelPointer: null,
     observatoryDome: null,
     sanctumPrism: null,
     relayNodes: [],
     cairnNodes: [],
     lanternGarlands: [],
+    waterfalls: [],
   };
+
+  // Procedural animated sparkling waterfall texture (zero external image files)
+  const wfCanvas = document.createElement('canvas');
+  wfCanvas.width = 64;
+  wfCanvas.height = 128;
+  const wfCtx = wfCanvas.getContext('2d');
+  const wfGrad = wfCtx.createLinearGradient(0, 0, 64, 0);
+  wfGrad.addColorStop(0, 'rgba(130, 236, 238, 0.15)');
+  wfGrad.addColorStop(0.25, 'rgba(218, 252, 255, 0.85)');
+  wfGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.96)');
+  wfGrad.addColorStop(0.75, 'rgba(218, 252, 255, 0.85)');
+  wfGrad.addColorStop(1, 'rgba(130, 236, 238, 0.15)');
+  wfCtx.fillStyle = wfGrad;
+  wfCtx.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 42; i++) {
+    wfCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.65)' : 'rgba(92,226,232,0.45)';
+    wfCtx.fillRect(6 + ((i * 19) % 50), (i * 29) % 128, 3, 18 + (i % 16));
+  }
+  const waterfallTex = new THREE.CanvasTexture(wfCanvas);
+  waterfallTex.wrapS = THREE.RepeatWrapping;
+  waterfallTex.wrapT = THREE.RepeatWrapping;
+  waterfallTex.repeat.set(1, 2.2);
+  waterfallTex.colorSpace = THREE.SRGBColorSpace;
+  const matWaterfall = new THREE.MeshBasicMaterial({
+    map: waterfallTex,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const matMist = new THREE.MeshBasicMaterial({
+    color: 0xe8fdff,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+
+  function createCliffWaterfall(width, height) {
+    const wf = new THREE.Group();
+    const sheetGeo = new THREE.PlaneGeometry(width, height, 4, 10);
+    const sp = sheetGeo.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      const v = (sp.getY(i) + height * 0.5) / height; // 0 bottom, 1 top
+      const arcOut = Math.sin((1 - v) * Math.PI * 0.5) * 3.8;
+      sp.setZ(i, arcOut);
+    }
+    sheetGeo.computeVertexNormals();
+    const sheet = new THREE.Mesh(sheetGeo, matWaterfall);
+    sheet.userData.noShadow = true;
+    sheet.position.y = height * 0.5;
+    wf.add(sheet);
+
+    const mistRing = new THREE.Mesh(new THREE.TorusGeometry(width * 0.72, 0.95, 6, 16), matMist);
+    mistRing.userData.noShadow = true;
+    mistRing.rotation.x = Math.PI / 2;
+    mistRing.position.set(0, 0.8, 3.8);
+    wf.add(mistRing);
+
+    // Carved ancient stone aqueduct spillway culvert framing the waterfall's top lip!
+    const spillway = new THREE.Mesh(new THREE.BoxGeometry(width + 2.4, 2.2, 4.6), matRedSandstone);
+    spillway.position.set(0, height + 0.3, -1.6);
+    const lipArch = new THREE.Mesh(new THREE.BoxGeometry(width + 3.2, 0.85, 5.2), matStone);
+    lipArch.position.set(0, height + 1.5, -1.5);
+    wf.add(spillway, lipArch);
+
+    animated.waterfalls.push({ mistRing, baseScale: 1.0, phase: width + height });
+    return wf;
+  }
 
   // Helper: Mediterranean Half-Timbered Harbor Villa
   function createHarborVilla(w, h, d, roofOverhang = 0.7, accentColor = 0xc93b2e) {
@@ -382,6 +452,20 @@ export function buildAllMonumentDistricts(scene, pbr) {
     citadel.add(citadelBeam);
     animated.citadelBeam = citadelBeam;
 
+    // Monumental Rotating Gilded Sundial Gnomon Shadow-Pointer Fin (rotates live with Shadow-Tide angle!)
+    const pointerGroup = new THREE.Group();
+    pointerGroup.position.set(0, 10.6, 0);
+    const dialRing = new THREE.Mesh(new THREE.TorusGeometry(14.8, 0.35, 8, 40), matGold);
+    dialRing.rotation.x = Math.PI / 2;
+    const gnomonBlade = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.2, 18.5), matGold);
+    gnomonBlade.position.set(0, 0.8, 12.5);
+    const tipCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), matCyanCrystal);
+    tipCrystal.userData.noShadow = true;
+    tipCrystal.position.set(0, 1.2, 22.4);
+    pointerGroup.add(dialRing, gnomonBlade, tipCrystal);
+    citadel.add(pointerGroup);
+    animated.citadelPointer = pointerGroup;
+
     worldGroup.add(citadel);
   }
 
@@ -549,6 +633,70 @@ export function buildAllMonumentDistricts(scene, pbr) {
     quay.add(crate1, crate2, pierPost, pierOrb);
 
     worldGroup.add(quay);
+
+    // Bustling Harbor Waterfront Gatehouses, Colorful Market Stalls & High Lantern Garland framing the NE Causeway Vista!
+    const promenade = new THREE.Group();
+    promenade.name = 'HarborWaterfrontPromenade';
+
+    const leftVilla = createHarborVilla(7.8, 8.2, 6.2, 0.75, 0xc93b2e);
+    const lvY = Math.max(2.0, sampleContinentalHeight(-189, 152));
+    leftVilla.position.set(-189, lvY - 0.6, 152);
+    leftVilla.rotation.y = 0.72;
+    promenade.add(leftVilla);
+
+    const rightTower = createHarborVilla(6.8, 9.4, 5.8, 0.75, 0x2c6eb8);
+    const rtY = Math.max(2.0, sampleContinentalHeight(-166, 174));
+    rightTower.position.set(-166, rtY - 0.6, 174);
+    rightTower.rotation.y = -2.35;
+    promenade.add(rightTower);
+
+    const frontStallL = createMarketStall(0xc93b2e);
+    frontStallL.position.set(-182.5, sampleContinentalHeight(-182.5, 159) - 0.1, 159);
+    frontStallL.rotation.y = 0.78;
+    promenade.add(frontStallL);
+
+    const frontStallR = createMarketStall(0x2d946e);
+    frontStallR.position.set(-171.5, sampleContinentalHeight(-171.5, 169) - 0.1, 169);
+    frontStallR.rotation.y = -2.35;
+    promenade.add(frontStallR);
+
+    // High Timber & Gold Harbor Portal spanning over the Causeway (8.6m clearance — frames Great Sundial Citadel cleanly!)
+    const portal = new THREE.Group();
+    const pY = sampleContinentalHeight(-176, 163);
+    portal.position.set(-176, pY - 0.2, 163);
+    portal.rotation.y = Math.PI * 0.75;
+    for (const sx of [-7.4, 7.4]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.1, 9.2, 1.1), matStone);
+      col.position.set(sx, 4.6, 0);
+      const roofCap = new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.8, 4), matTerracotta);
+      roofCap.rotation.y = Math.PI / 4;
+      roofCap.position.set(sx, 10.1, 0);
+      portal.add(col, roofCap);
+    }
+    // Catenary bronze rope cable connecting both Harbor Portal pillars through every lantern!
+    const ropePts = [];
+    for (let g = 0; g < 9; g++) {
+      const t = g / 8;
+      const lx = -6.8 + t * 13.6;
+      const sag = Math.sin(t * Math.PI) * 1.1;
+      ropePts.push(new THREE.Vector3(lx, 9.15 - sag, 0));
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 8, 8),
+        g % 2 === 0 ? matFireGlow : matWindowGlow
+      );
+      orb.userData.noShadow = true;
+      orb.position.set(lx, 8.78 - sag, 0);
+      portal.add(orb);
+      animated.lanternGarlands.push({ mesh: orb, baseY: 8.78 - sag, phase: g * 0.65 });
+    }
+    const ropeCurve = new THREE.CatmullRomCurve3(ropePts);
+    const ropeMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(ropeCurve, 20, 0.06, 6, false),
+      matTimber
+    );
+    portal.add(ropeMesh);
+    promenade.add(portal);
+    worldGroup.add(promenade);
   }
 
   // ---------------------------------------------------------------------------
@@ -661,6 +809,54 @@ export function buildAllMonumentDistricts(scene, pbr) {
       viaduct.add(lintel);
     }
 
+    // Dramatic Cascading Canyon Waterfalls pouring from carved Roman spillways into the turquoise river!
+    const wfLeft = createCliffWaterfall(5.4, 24.0);
+    wfLeft.position.set(-41.5, 0.0, 12.5);
+    wfLeft.rotation.y = Math.PI * 0.44;
+    viaduct.add(wfLeft);
+
+    const wfRight = createCliffWaterfall(5.2, 24.0);
+    wfRight.position.set(41.0, 0.0, -14.0);
+    wfRight.rotation.y = -Math.PI * 0.44;
+    viaduct.add(wfRight);
+
+    // Soft Feathered Golden Volumetric God-Ray Shafts pouring beneath the central hollowed Roman arches!
+    const rayCanvas = document.createElement('canvas');
+    rayCanvas.width = 64;
+    rayCanvas.height = 128;
+    const rCtx = rayCanvas.getContext('2d');
+    const rGradH = rCtx.createLinearGradient(0, 0, 64, 0);
+    rGradH.addColorStop(0, 'rgba(255, 224, 150, 0)');
+    rGradH.addColorStop(0.5, 'rgba(255, 224, 150, 0.72)');
+    rGradH.addColorStop(1, 'rgba(255, 224, 150, 0)');
+    rCtx.fillStyle = rGradH;
+    rCtx.fillRect(0, 0, 64, 128);
+    rCtx.globalCompositeOperation = 'destination-in';
+    const rGradV = rCtx.createLinearGradient(0, 0, 0, 128);
+    rGradV.addColorStop(0, 'rgba(255,255,255,0)');
+    rGradV.addColorStop(0.2, 'rgba(255,255,255,1)');
+    rGradV.addColorStop(0.8, 'rgba(255,255,255,0.65)');
+    rGradV.addColorStop(1, 'rgba(255,255,255,0)');
+    rCtx.fillStyle = rGradV;
+    rCtx.fillRect(0, 0, 64, 128);
+    const softRayTex = new THREE.CanvasTexture(rayCanvas);
+
+    const godRayMat = new THREE.MeshBasicMaterial({
+      map: softRayTex,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    for (const gx of [-14.8, 0, 14.8]) {
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 38), godRayMat);
+      ray.userData.noShadow = true;
+      ray.position.set(gx, 16.5, -2.5);
+      ray.rotation.z = -0.22;
+      viaduct.add(ray);
+    }
+
     worldGroup.add(viaduct);
   }
 
@@ -742,40 +938,113 @@ export function buildAllMonumentDistricts(scene, pbr) {
 
     worldGroup.add(lh);
 
-    // Dramatic Natural Sculpted Limestone & Mossy Sea-Arch in the Coral Shoals (134, 208) framing Cedarwatch Reef!
+    // Dramatic Continuous Sculpted Lofted Natural Limestone Sea-Arch with Blended Moss Crest & Crown Pines (134, 208)!
     const archGroup = new THREE.Group();
-    archGroup.position.set(134, -1.5, 208);
+    archGroup.position.set(134, -2.0, 208);
     archGroup.rotation.y = 1.55;
     const rockMat = new THREE.MeshStandardMaterial({
-      color: 0xdcc9ab,
+      vertexColors: true,
       map: pbr.cliff.map,
       bumpMap: pbr.cliff.bumpMap,
-      bumpScale: 1.2,
+      bumpScale: 1.35,
       roughness: 0.84,
     });
-    const mossMat = new THREE.MeshStandardMaterial({
-      color: 0x4c823b,
-      map: pbr.grass.map,
-      roughness: 0.85,
-    });
-    const segs = 11;
-    const spanR = 16.5;
-    for (let i = 0; i <= segs; i++) {
-      const t = (i / segs) * Math.PI;
-      const rx = Math.cos(t) * spanR;
-      const ry = Math.sin(t) * 15.5;
-      const rad = 4.6 - Math.sin(t) * 1.65;
-      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), rockMat);
-      boulder.position.set(rx, ry, Math.sin(t * 2) * 1.2);
-      boulder.scale.set(1.25, 1.15, 1.35);
-      archGroup.add(boulder);
 
-      if (t > 0.55 && t < 2.55) {
-        const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * 0.78, 1), mossMat);
-        moss.position.set(rx, ry + rad * 0.52, Math.sin(t * 2) * 1.2);
-        moss.scale.set(1.2, 0.45, 1.1);
-        archGroup.add(moss);
+    const uSegs = 28;
+    const vSegs = 14;
+    const archVerts = [];
+    const archColors = [];
+    const archUvs = [];
+    const archIndices = [];
+    const spanX = 19.5;
+    const archH = 19.2;
+    const cRock = new THREE.Color(0xdcc7a4);
+    const cMoss = new THREE.Color(0x4b873b);
+    const cTmp = new THREE.Color();
+
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs;
+      const t = -0.14 + u * (Math.PI + 0.28); // plunge pillars deeply below waterline!
+      const cx = Math.cos(t) * spanX;
+      const cy = Math.sin(t) * archH;
+      const cz = Math.sin(t * 2.0) * 1.4;
+
+      const tx = -Math.sin(t) * spanX;
+      const ty = Math.cos(t) * archH;
+      const tLen = Math.hypot(tx, ty) || 1;
+      const nx = -ty / tLen;
+      const ny = tx / tLen;
+
+      const apex = Math.max(0, Math.sin(Math.max(0, Math.min(Math.PI, t))));
+      const radXY = 5.4 - apex * 2.55;
+      const radZ = 6.2 - apex * 1.75;
+
+      for (let iv = 0; iv <= vSegs; iv++) {
+        const v = iv / vSegs;
+        const phi = v * Math.PI * 2;
+        const cP = Math.cos(phi);
+        const sP = Math.sin(phi);
+
+        const strata =
+          Math.sin((cy + ny * cP * radXY) * 0.95) * 0.36 +
+          Math.cos(u * 21.0 + phi * 3.0) * 0.34 +
+          Math.sin(u * 11.0 - phi * 5.0) * 0.22;
+
+        const rLocal = radXY + strata;
+        const zLocal = radZ + strata * 1.15;
+        const flatTop = apex > 0.55 && cP > 0.35 ? 0.76 : 1.0;
+
+        const vx = cx + nx * cP * rLocal * flatTop;
+        const vy = cy + ny * cP * rLocal * flatTop;
+        const vz = cz + sP * zLocal;
+
+        archVerts.push(vx, vy, vz);
+        archUvs.push(u * 4.5, v * 2.5);
+
+        // Smooth organic emerald moss vertex-blend right on top of the limestone arch crown (ZERO overhanging cap!)
+        const upNormal = ny * cP;
+        const mossBlend = Math.max(0, Math.min(1, (upNormal - 0.38) * 2.2)) * Math.max(0, Math.min(1, (vy - 12.0) / 5.5));
+        cTmp.copy(cRock).lerp(cMoss, mossBlend);
+        archColors.push(cTmp.r, cTmp.g, cTmp.b);
       }
+    }
+
+    for (let iu = 0; iu < uSegs; iu++) {
+      for (let iv = 0; iv < vSegs; iv++) {
+        const a = iu * (vSegs + 1) + iv;
+        const b = (iu + 1) * (vSegs + 1) + iv;
+        const c = (iu + 1) * (vSegs + 1) + (iv + 1);
+        const d = iu * (vSegs + 1) + (iv + 1);
+        archIndices.push(a, b, d, b, c, d);
+      }
+    }
+    const loftArchGeo = new THREE.BufferGeometry();
+    loftArchGeo.setAttribute('position', new THREE.Float32BufferAttribute(archVerts, 3));
+    loftArchGeo.setAttribute('color', new THREE.Float32BufferAttribute(archColors, 3));
+    loftArchGeo.setAttribute('uv', new THREE.Float32BufferAttribute(archUvs, 2));
+    loftArchGeo.setIndex(archIndices);
+    loftArchGeo.computeVertexNormals();
+    const archMesh = new THREE.Mesh(loftArchGeo, rockMat);
+    archGroup.add(archMesh);
+
+    // Windswept Coastal Stone Pines perched organically atop the mossy limestone ridge!
+    const archPineMat = new THREE.MeshStandardMaterial({ color: 0x366e32, roughness: 0.82 });
+    for (const [tx, ty, ts] of [[-7.0, archH + 0.2, 0.82], [1.2, archH + 1.4, 1.0], [7.8, archH - 0.3, 0.72]]) {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * ts, 0.3 * ts, 3.6 * ts, 6), matTimber);
+      tr.position.set(tx, ty + 1.4 * ts, 0);
+      const can = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3 * ts, 1), archPineMat);
+      can.scale.set(1.4, 0.55, 1.2);
+      can.position.set(tx, ty + 3.4 * ts, 0);
+      archGroup.add(tr, can);
+    }
+
+    // Crashing White Sea-Spray Collars around both submerged sea-stack pillar bases
+    for (const sx of [-spanX, spanX]) {
+      const surf = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.85, 6, 18), matMist);
+      surf.userData.noShadow = true;
+      surf.rotation.x = Math.PI / 2;
+      surf.position.set(sx, 2.15, 0);
+      archGroup.add(surf);
     }
     worldGroup.add(archGroup);
   }
@@ -1103,8 +1372,16 @@ export function buildAllMonumentDistricts(scene, pbr) {
     setRelayVisualAligned(relayOrId, aligned = true) {
       return this.setRelayAligned(relayOrId, aligned);
     },
-    updateMonuments(dtOrElapsed, maybeElapsed) {
+    updateMonuments(dtOrElapsed, maybeElapsed, shadowAngle = -0.85) {
       const elapsed = maybeElapsed !== undefined ? maybeElapsed : dtOrElapsed;
+      waterfallTex.offset.y = -(elapsed * 0.65) % 1;
+      for (const wf of animated.waterfalls) {
+        const pulse = 0.92 + Math.sin(elapsed * 3.8 + wf.phase) * 0.14;
+        wf.mistRing.scale.set(pulse, pulse, 1);
+      }
+      if (animated.citadelPointer) {
+        animated.citadelPointer.rotation.y = shadowAngle;
+      }
       animated.armillaryRings.forEach((ring, idx) => {
         ring.rotation.x = elapsed * (0.35 + idx * 0.14) + idx * 0.7;
         ring.rotation.y = elapsed * (0.46 - idx * 0.12);

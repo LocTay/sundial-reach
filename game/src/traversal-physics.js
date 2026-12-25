@@ -14,9 +14,15 @@ function lerpAngle(a, b, t) {
   return a + wrapAngle(b - a) * Math.min(1, t);
 }
 
-// Walkable surface height including elevated 3D architectural decks (Amber Gorge Viaduct roadway & Lantern Harbor Pier)
-export function sampleWalkableHeight(x, z, currentY = 999) {
+// Walkable surface height including elevated 3D architectural decks AND Shadow-Tide Exposed Sunken Marble Causeways!
+export function sampleWalkableHeight(x, z, currentY = 999, shadowTide = null) {
   let h = sampleContinentalHeight(x, z);
+
+  // 0. Shadow-Tide Exposed Sunken Marble Causeways (only dry & walkable when Gnomon Shadow parts that strait!)
+  if (shadowTide) {
+    const bridgeH = shadowTide.sampleBridgeHeight(x, z);
+    if (bridgeH > h) h = bridgeH;
+  }
 
   // 1. Amber Gorge Viaduct upper stone roadway deck (center 275, -175, rotation.y = 0.58, deckY = 34.5)
   const vx = x - 275;
@@ -153,20 +159,24 @@ export function createTraversalPhysics() {
     return false;
   }
 
-  function updatePhysics(dt, keys, camYaw, wind, windskiff) {
+  function updatePhysics(dt, keys, camYaw, wind, windskiff, shadowTide = null) {
     const prevYaw = state.yaw;
     state.inThermal = false;
 
     if (state.mode === 'skiff') {
-      // Trimaran Windskiff Naval Physics
+      // Trimaran Windskiff Naval Physics (Sunlit channels gain +22% Solar Trade-Wind surge!)
       const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
       const throttle = (keys.forward ? 1 : 0) - (keys.backward ? 0.65 : 0);
 
-      // Tailwind speed bonus when sailing aligned with trade wind
       const fwdX = Math.sin(state.skiffYaw);
       const fwdZ = Math.cos(state.skiffYaw);
       const windAlign = Math.max(0, fwdX * wind.x + fwdZ * wind.z);
-      const maxSpd = (keys.sprint ? WORLD_CONFIG.skiffBoostSpeed : WORLD_CONFIG.skiffBaseSpeed) * (1 + windAlign * 0.16);
+      const inShadow = shadowTide ? shadowTide.isInShadow(state.skiffX, state.skiffZ) : false;
+      const solarBonus = inShadow ? 0.86 : 1.18;
+      const maxSpd =
+        (keys.sprint ? WORLD_CONFIG.skiffBoostSpeed : WORLD_CONFIG.skiffBaseSpeed) *
+        (1 + windAlign * 0.16) *
+        solarBonus;
 
       if (Math.abs(throttle) > 0.01) {
         state.skiffSpeed += throttle * 36.0 * dt;
@@ -181,7 +191,10 @@ export function createTraversalPhysics() {
 
       const nextX = state.skiffX + Math.sin(state.skiffYaw) * state.skiffSpeed * dt;
       const nextZ = state.skiffZ + Math.cos(state.skiffYaw) * state.skiffSpeed * dt;
-      const seabed = sampleContinentalHeight(nextX, nextZ);
+      const seabed = Math.max(
+        sampleContinentalHeight(nextX, nextZ),
+        shadowTide ? shadowTide.sampleBridgeHeight(nextX, nextZ) : -999
+      );
 
       if (seabed < 0.35 && Math.abs(nextX) < WORLD_CONFIG.halfSize - 35 && Math.abs(nextZ) < WORLD_CONFIG.halfSize - 35) {
         state.skiffX = nextX;
@@ -233,9 +246,11 @@ export function createTraversalPhysics() {
       state.vx = Math.sin(state.yaw) * state.horizontalSpeed + wind.x * 2.4;
       state.vz = Math.cos(state.yaw) * state.horizontalSpeed + wind.z * 2.4;
 
-      // Check rising golden Thermal Columns!
+      // Check Sunlit Golden Thermal Columns! (Shaded columns slumber until rotated into sunlight!)
       let targetVy = -WORLD_CONFIG.gliderSinkSpeed;
       for (const col of THERMAL_COLUMNS) {
+        const shaded = shadowTide ? shadowTide.isInShadow(col.x, col.z) : false;
+        if (shaded) continue;
         const d = Math.hypot(state.x - col.x, state.z - col.z);
         if (d < col.radius * 1.2 && state.y < col.topY + 12) {
           state.inThermal = true;
@@ -249,7 +264,7 @@ export function createTraversalPhysics() {
       state.z = THREE.MathUtils.clamp(state.z + state.vz * dt, -WORLD_CONFIG.halfSize + 30, WORLD_CONFIG.halfSize - 30);
       state.y += state.vy * dt;
 
-      const groundY = sampleWalkableHeight(state.x, state.z, state.y);
+      const groundY = sampleWalkableHeight(state.x, state.z, state.y, shadowTide);
       const minSurface = Math.max(0.2, groundY);
       if (state.y <= minSurface + 0.15) {
         // If gliding straight onto the moored Windskiff, auto-land aboard the deck!
@@ -304,9 +319,9 @@ export function createTraversalPhysics() {
 
     const candidateX = THREE.MathUtils.clamp(state.x + state.vx * dt, -WORLD_CONFIG.halfSize + 30, WORLD_CONFIG.halfSize - 30);
     const candidateZ = THREE.MathUtils.clamp(state.z + state.vz * dt, -WORLD_CONFIG.halfSize + 30, WORLD_CONFIG.halfSize - 30);
-    const candidateGround = sampleWalkableHeight(candidateX, candidateZ, state.y);
+    const candidateGround = sampleWalkableHeight(candidateX, candidateZ, state.y, shadowTide);
 
-    // Prevent walking underwater when on foot (wade up to ankle-deep y = -0.35m; deeper water awaits Windskiff or Glider!)
+    // Prevent walking underwater when on foot (wade up to ankle-deep y = -0.35m; deeper water awaits Windskiff or Shadow-Tide!)
     if (candidateGround > -0.35 || !state.grounded) {
       state.x = candidateX;
       state.z = candidateZ;
@@ -319,7 +334,7 @@ export function createTraversalPhysics() {
     state.vy -= WORLD_CONFIG.gravity * dt;
     state.y += state.vy * dt;
 
-    const floorY = sampleWalkableHeight(state.x, state.z, state.y + 1.2);
+    const floorY = sampleWalkableHeight(state.x, state.z, state.y + 1.2, shadowTide);
     if (floorY < -0.5 && state.y < 0.3) {
       // Splashed into deep water after a jump -> bounce onto nearest dry bank or summon skiff
       summonWindskiffNearPlayer();

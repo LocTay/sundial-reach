@@ -3,18 +3,18 @@
 import { sampleContinentalHeight } from './terrain-erosion.js';
 import { LANDMARK_DISTRICTS } from './world-config.js';
 
-export function createQuestAndDiscovery(monuments, foliage, audio) {
+export function createQuestAndDiscovery(monuments, foliage, audio, shadowTide = null) {
   let pinnedDistrictId = null;
 
   const logs = [
     {
-      title: 'Lantern Harbor Market',
-      sub: 'Quay & Sun-Compass Windskiff ready for departure',
-      tag: 'CAIRN 1/6',
+      title: 'Shadow-Tide Mechanic [Q/R]',
+      sub: 'Gnomon Shadow parts Harbor Bay — sunken marble bridge dry',
+      tag: 'SHADOW IV',
     },
     {
       title: 'Great Sundial Citadel',
-      sub: 'Align all 5 island Sun-Relays to awaken the Spire',
+      sub: 'Align 5 Sun-Relays & gather 6 Shadow-Tide Moon-Relics',
       tag: 'EXPEDITION',
     },
   ];
@@ -45,6 +45,22 @@ export function createQuestAndDiscovery(monuments, foliage, audio) {
 
   function getDiscoveredCairnsCount() {
     return monuments.cairns.filter((c) => c.discovered).length;
+  }
+
+  function getCollectedMoonRelicsCount() {
+    if (!shadowTide) return 0;
+    return shadowTide.moonRelics.filter((m) => m.collected).length;
+  }
+
+  function forceCollectMoonRelics(count) {
+    if (!shadowTide) return;
+    for (let i = 0; i < Math.min(count, shadowTide.moonRelics.length); i++) {
+      shadowTide.moonRelics[i].collected = true;
+      shadowTide.moonRelics[i].group.visible = false;
+    }
+    if (count > 0) {
+      addLog('Shadow-Tide Moon-Relics', `Unveiled ${count} sunken sea-floor pearls under Gnomon Shadow`, `MOON ${count}/6`);
+    }
   }
 
   function getActiveTarget(playerState) {
@@ -214,6 +230,21 @@ export function createQuestAndDiscovery(monuments, foliage, audio) {
       }
     }
 
+    // Auto-collect Shadow-Tide Moon-Relics unveiled along exposed Sunken Marble Causeways
+    if (shadowTide) {
+      for (const mr of shadowTide.moonRelics) {
+        if (mr.collected || !mr.exposed) continue;
+        if (Math.hypot(playerState.x - mr.x, playerState.z - mr.z) < 6.2) {
+          mr.collected = true;
+          mr.group.visible = false;
+          audio?.playRelayChord?.(3);
+          const count = getCollectedMoonRelicsCount();
+          addLog(mr.name, 'Recovered bioluminescent relic from parted seabed', `MOON ${count}/6`);
+          showToast('☾ SHADOW-TIDE MOON-RELIC UNVEILED', `${mr.name.toUpperCase()} · ${count} OF 6 RECOVERED`, 4.0);
+        }
+      }
+    }
+
     // Auto-chart Lookout Cairns
     for (const c of monuments.cairns) {
       if (c.discovered) continue;
@@ -236,11 +267,15 @@ export function createQuestAndDiscovery(monuments, foliage, audio) {
     getAlignedCount,
     getCollectedShardsCount,
     getDiscoveredCairnsCount,
+    getCollectedMoonRelicsCount,
     getToast: () => toast,
     getLogs: () => logs,
     alignRelay,
     forcePreAlignRelays,
     forceCollectShards,
+    forceCollectMoonRelics,
+    showToast,
+    addLog,
     getNearestInteractable,
     updateDiscovery,
   };

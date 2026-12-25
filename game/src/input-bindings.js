@@ -34,11 +34,16 @@ export function createInputController(canvas, handlers) {
         state.right = down;
         break;
       case 'ArrowLeft':
-      case 'KeyQ':
         state.orbitLeft = down;
         break;
       case 'ArrowRight':
         state.orbitRight = down;
+        break;
+      case 'KeyQ':
+        if (down && !e.repeat) handlers.onRotateSundial && handlers.onRotateSundial(-1);
+        break;
+      case 'KeyR':
+        if (down && !e.repeat) handlers.onRotateSundial && handlers.onRotateSundial(1);
         break;
       case 'ShiftLeft':
       case 'ShiftRight':

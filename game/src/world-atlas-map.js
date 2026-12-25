@@ -1,5 +1,6 @@
 // 1:1 Real-Time Baked 3D Hillshaded & Contour-Lined Topographic World Atlas + Regional Mini-Chart (zero static map images).
 
+import { CITADEL_PIVOT } from './sundial-shadow-tide.js';
 import { sampleContinentalHeight, sampleTerrainNormal } from './terrain-erosion.js';
 import { LANDMARK_DISTRICTS, ROAD_NETWORK, THERMAL_COLUMNS } from './world-config.js';
 
@@ -24,11 +25,12 @@ function uvToWorld(u, v) {
   };
 }
 
-export function createTopographicWorldAtlas(onSelectDistrict) {
+export function createTopographicWorldAtlas(onSelectDistrict, onRotateSundial) {
   const miniCanvas = document.getElementById('minimap-canvas');
   const atlasCanvas = document.getElementById('atlas-canvas');
   const atlasOverlay = document.getElementById('atlas-overlay');
   const atlasCloseBtn = document.getElementById('atlas-close-btn');
+  const atlasRotateBtn = document.getElementById('atlas-rotate-btn');
   const minichartCard = document.getElementById('minichart-card');
   const routeStatusEl = document.getElementById('atlas-route-status');
 
@@ -164,6 +166,9 @@ export function createTopographicWorldAtlas(onSelectDistrict) {
   if (atlasCloseBtn) {
     atlasCloseBtn.addEventListener('click', () => setOpen(false));
   }
+  if (atlasRotateBtn) {
+    atlasRotateBtn.addEventListener('click', () => onRotateSundial && onRotateSundial(1));
+  }
   if (minichartCard) {
     minichartCard.addEventListener('click', () => setOpen(true));
   }
@@ -211,6 +216,84 @@ export function createTopographicWorldAtlas(onSelectDistrict) {
     });
   }
 
+  function drawShadowTideOverlay(ctx, mapFn, shadowTideState, fullScale = true) {
+    if (!shadowTideState) return;
+    const { angle, halfWidth, causeways, moonRelics, exposedId } = shadowTideState;
+
+    // 1. Live Rotating Great Sundial Gnomon Shadow Sector Wedge radiating from Citadel (0, -15)
+    ctx.save();
+    const cPt = mapFn(CITADEL_PIVOT.x, CITADEL_PIVOT.z);
+    ctx.beginPath();
+    ctx.moveTo(cPt.px, cPt.py);
+    const steps = 20;
+    const radius = 470;
+    for (let i = 0; i <= steps; i++) {
+      const a = angle - halfWidth + (i / steps) * (halfWidth * 2);
+      const p = mapFn(CITADEL_PIVOT.x + Math.sin(a) * radius, CITADEL_PIVOT.z + Math.cos(a) * radius);
+      ctx.lineTo(p.px, p.py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(7, 26, 48, 0.44)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(98, 245, 230, 0.72)';
+    ctx.lineWidth = fullScale ? 2.0 : 1.2;
+    ctx.stroke();
+
+    // 2. All 4 Sunken Marble Causeways (glowing bioluminescent cyan when PARTED & WALKABLE!)
+    for (const cw of causeways) {
+      const isExposed = cw.id === exposedId;
+      ctx.save();
+      ctx.strokeStyle = isExposed ? '#6ef7e8' : 'rgba(116, 206, 224, 0.36)';
+      ctx.lineWidth = isExposed ? (fullScale ? 5.2 : 3.2) : (fullScale ? 2.0 : 1.2);
+      if (!isExposed) ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      cw.points.forEach(([wx, wz], idx) => {
+        const pt = mapFn(wx, wz);
+        if (idx === 0) ctx.moveTo(pt.px, pt.py);
+        else ctx.lineTo(pt.px, pt.py);
+      });
+      ctx.stroke();
+
+      if (isExposed && fullScale) {
+        const mid = cw.points[Math.floor(cw.points.length * 0.5)];
+        const mp = mapFn(mid[0], mid[2] ?? mid[1]);
+        const tag = '☾ PARTED · WALKABLE';
+        ctx.font = 'bold 10px "Segoe UI", sans-serif';
+        const tw = ctx.measureText(tag).width;
+        ctx.fillStyle = 'rgba(8, 30, 38, 0.90)';
+        ctx.strokeStyle = '#6ef7e8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(mp.px - tw * 0.5 - 6, mp.py - 22, tw + 12, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#9bfcf2';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, mp.px, mp.py - 14);
+      }
+      ctx.restore();
+    }
+
+    // 3. Exposed Moon-Relics glowing cyan diamonds
+    for (const mr of moonRelics) {
+      if (mr.collected || !mr.exposed) continue;
+      const mp = mapFn(mr.x, mr.z);
+      ctx.fillStyle = '#8efdf4';
+      ctx.strokeStyle = '#082028';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(mp.px, mp.py - (fullScale ? 5.5 : 3.2));
+      ctx.lineTo(mp.px + (fullScale ? 4.5 : 2.6), mp.py);
+      ctx.lineTo(mp.px, mp.py + (fullScale ? 5.5 : 3.2));
+      ctx.lineTo(mp.px - (fullScale ? 4.5 : 2.6), mp.py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function renderMiniChart(state) {
     if (!miniCanvas) return;
     const ctx = miniCanvas.getContext('2d');
@@ -245,6 +328,7 @@ export function createTopographicWorldAtlas(onSelectDistrict) {
       };
     };
 
+    drawShadowTideOverlay(ctx, toMini, state.shadowTide, false);
     drawRoutePolylines(ctx, W, H, toMini, state.routes, state.activeRouteIndex, 0.85);
 
     // Relay & Landmark dots
@@ -313,11 +397,15 @@ export function createTopographicWorldAtlas(onSelectDistrict) {
       return { px: u * W, py: v * H };
     };
 
-    // Thermal updraft rings on chart
-    ctx.strokeStyle = 'rgba(255, 224, 140, 0.55)';
-    ctx.lineWidth = 1.5;
+    // Live Rotating Great Sundial Shadow-Tide Wedge + Parted Sunken Marble Causeways
+    drawShadowTideOverlay(ctx, toAtlas, state.shadowTide, true);
+
+    // Thermal updraft rings on chart (bright gold when sunlit, dimmed when shaded)
+    ctx.lineWidth = 1.6;
     for (const col of THERMAL_COLUMNS) {
       const { px, py } = toAtlas(col.x, col.z);
+      const shaded = state.shadowTide?.isInShadow?.(col.x, col.z);
+      ctx.strokeStyle = shaded ? 'rgba(130, 170, 210, 0.30)' : 'rgba(255, 224, 140, 0.78)';
       ctx.beginPath();
       ctx.arc(px, py, 10, 0, Math.PI * 2);
       ctx.stroke();

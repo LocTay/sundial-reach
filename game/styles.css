@@ -124,8 +124,21 @@ html, body {
 .top-metrics {
   display: flex;
   align-items: center;
-  gap: 34px;
+  gap: 24px;
   font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.metric-dial {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 2px 10px 3px;
+  border-radius: 6px;
+  background: rgba(87, 229, 208, 0.14);
+  border: 1px solid rgba(87, 229, 208, 0.55);
+}
+
+.metric-dial strong {
+  color: #7ef9e8 !important;
 }
 
 .metric {
@@ -482,6 +495,18 @@ html, body {
   margin-top: 2px;
 }
 
+.atlas-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atlas-dial-btn {
+  border-color: #57e5d0;
+  background: rgba(87, 229, 208, 0.16);
+  color: #9bfaf0;
+}
+
 .atlas-close-btn {
   pointer-events: auto;
   cursor: pointer;
@@ -534,6 +559,7 @@ html, body {
 
 .dot-you { background: #ff624f; border: 1.5px solid #fff; }
 .dot-skiff { background: #4ce8d8; }
+.dot-shadow { background: #1e6c96; border: 1.5px solid #6ef7e6; }
 .dot-aligned { background: #64f0a8; }
 .dot-relay { background: #f3c464; }
 .dot-route { background: #fff3c4; border: 1.5px solid #f3c464; }

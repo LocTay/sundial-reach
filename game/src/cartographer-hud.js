@@ -3,14 +3,20 @@
 import * as THREE from 'three';
 import { LANDMARK_DISTRICTS } from './world-config.js';
 
-export function createCartographerHud(camera, onPickRoute) {
+export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
   const hudEl = document.getElementById('hud');
   const pinsContainer = document.getElementById('world-pins');
+  const mDialBtn = document.getElementById('m-dial-btn');
+  const mShadow = document.getElementById('m-shadow');
   const mRelays = document.getElementById('m-relays');
+  const mRelics = document.getElementById('m-relics');
   const mShards = document.getElementById('m-shards');
   const mCairns = document.getElementById('m-cairns');
-  const mWind = document.getElementById('m-wind');
   const mMode = document.getElementById('m-mode');
+
+  if (mDialBtn) {
+    mDialBtn.addEventListener('click', () => onRotateSundial && onRotateSundial(1));
+  }
 
   const objHeadline = document.getElementById('obj-headline');
   const objSub = document.getElementById('obj-sub');
@@ -54,8 +60,7 @@ export function createCartographerHud(camera, onPickRoute) {
   function updateHud(state) {
     const {
       stats,
-      wind,
-      timePresetName,
+      shadowTide,
       player,
       targetDistrict,
       routes,
@@ -67,10 +72,13 @@ export function createCartographerHud(camera, onPickRoute) {
       atlasOpen,
     } = state;
 
+    if (mShadow && shadowTide?.hour) {
+      mShadow.textContent = `${shadowTide.hour.roman} · ${shadowTide.hour.name.toUpperCase()}`;
+    }
     if (mRelays) mRelays.textContent = `${stats.relaysAligned} of ${stats.relaysTotal}`;
+    if (mRelics) mRelics.textContent = `${stats.moonRelicsCollected ?? 0} / ${stats.moonRelicsTotal ?? 6}`;
     if (mShards) mShards.textContent = `${stats.shardsCollected} / ${stats.shardsTotal}`;
     if (mCairns) mCairns.textContent = `${stats.cairnsDiscovered} / ${stats.cairnsTotal}`;
-    if (mWind) mWind.textContent = `${wind.knots} kt ${wind.cardinal} · ${timePresetName}`;
     if (minichartProg) minichartProg.textContent = `${stats.relaysAligned}/${stats.relaysTotal} lit`;
 
     const modeLabel =
@@ -90,13 +98,13 @@ export function createCartographerHud(camera, onPickRoute) {
       );
       if (stats.relaysAligned >= stats.relaysTotal) {
         objHeadline.textContent = 'ALL FIVE SOLAR CONDUITS CONVERGE ON THE SUNDIAL CITADEL';
-        objSub.textContent = `Great Sundial Citadel awakened · ${stats.shardsCollected}/24 Sun-Shards recovered`;
-        objTask.textContent = 'task: soar freely across all 7 biomes or hunt the remaining Sun-Shards';
+        objSub.textContent = `Citadel awakened · ${stats.moonRelicsCollected ?? 0}/6 Moon-Relics · ${stats.shardsCollected}/24 Shards`;
+        objTask.textContent = 'task: rotate Shadow-Tide [Q/R] to unveil every sunken causeway across all 7 biomes';
       } else {
-        objHeadline.textContent = 'FIVE ANCIENT SUN-RELAYS AWAKEN THE GREAT SUNDIAL SPIRE';
-        objSub.textContent = `next: ${targetDistrict.name} · ${distToTarget}m · ${targetDistrict.biome}`;
+        objHeadline.textContent = 'ROTATE SUNDIAL [Q/R] TO PART THE SEA & ALIGN 5 SUN-RELAYS';
+        objSub.textContent = `next: ${targetDistrict.shortName} · ${distToTarget}m · ${shadowTide?.hour?.name || targetDistrict.biome}`;
         objTask.textContent =
-          'task: compare [1] Causeway, [2] Skiff Channel & [3] Thermal Sky-Lane to align all 5 relays';
+          'task: part straits with Gnomon Shadow for sunken bridges, or sail & glide sunlit lanes';
       }
       if (routePanelTitle) {
         routePanelTitle.textContent = `ROUTES TO ${targetDistrict.shortName.toUpperCase()}`;

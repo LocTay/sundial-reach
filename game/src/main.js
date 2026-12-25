@@ -15,6 +15,7 @@ import { createQuestAndDiscovery } from './quest-and-discovery.js';
 import { createRouteNavigation } from './route-navigation.js';
 import { createAtmosphericSkyShader } from './sky-atmosphere.js';
 import { createProceduralSoundscape } from './spatial-audio.js';
+import { createSundialShadowTideSystem } from './sundial-shadow-tide.js';
 import { buildErodedTerrainMesh, sampleContinentalHeight } from './terrain-erosion.js';
 import { createTraversalPhysics } from './traversal-physics.js';
 import { createTopographicWorldAtlas } from './world-atlas-map.js';
@@ -50,6 +51,7 @@ const ocean = createGerstnerOceanSystem();
 scene.add(ocean.mesh);
 
 const monuments = buildAllMonumentDistricts(scene, pbr);
+const shadowTide = createSundialShadowTideSystem(scene, pbr);
 const foliage = buildFoliageAndProps(scene, pbr);
 const livingWorld = createLivingWorldActors(scene, pbr);
 
@@ -61,15 +63,34 @@ const audio = createProceduralSoundscape();
 const physics = createTraversalPhysics();
 const cameraDirector = createCameraDirector(camera, PLAYER_START.yaw);
 const routeNav = createRouteNavigation(scene);
-const quest = createQuestAndDiscovery(monuments, foliage, audio);
-const atlas = createTopographicWorldAtlas((districtId) => {
-  quest.setPinnedDistrict(districtId);
-  audio.playShardChime(2);
-});
-const hud = createCartographerHud(camera, (slot) => {
-  routeNav.selectRouteSlot(slot);
-  audio.playShardChime(slot);
-});
+const quest = createQuestAndDiscovery(monuments, foliage, audio, shadowTide);
+
+function rotateSundialShadowTide(delta) {
+  const hour = shadowTide.rotateHour(delta);
+  audio.playRelayChord(shadowTide.getHourIndex() + 1);
+  quest.showToast(
+    `☾ SUNDIAL SHADOW-TIDE · ${hour.roman} ${hour.name.toUpperCase()}`,
+    hour.summary.toUpperCase(),
+    3.6
+  );
+  quest.addLog(`Sundial ${hour.roman} · ${hour.name}`, hour.summary, 'SHADOW-TIDE');
+}
+
+const atlas = createTopographicWorldAtlas(
+  (districtId) => {
+    quest.setPinnedDistrict(districtId);
+    audio.playShardChime(2);
+  },
+  rotateSundialShadowTide
+);
+const hud = createCartographerHud(
+  camera,
+  (slot) => {
+    routeNav.selectRouteSlot(slot);
+    audio.playShardChime(slot);
+  },
+  rotateSundialShadowTide
+);
 const postProcessor = createHdrPostProcessor(renderer);
 
 let gameStarted = false;
@@ -141,6 +162,10 @@ const input = createInputController(canvas, {
     sky.cycleTimePreset();
     audio.playShardChime(5);
   },
+  onRotateSundial: (delta) => {
+    if (!gameStarted) return;
+    rotateSundialShadowTide(delta);
+  },
   onEscape: () => {
     if (atlas.isOpen()) atlas.setOpen(false);
   },
@@ -168,14 +193,16 @@ if (requestedView) {
   hud.setVisible(true);
 
   if (requestedView === 'vista') {
-    // 1-vista: Explorer on Lantern Harbor Promenade overlooking moored Trimaran Windskiff, lit Causeway & Great Sundial Citadel
+    // 1-vista: Harbor Waterfront Gatehouses, Colorful Stalls, Swaying Lantern Portal, Parted Shadow-Tide Sunken Causeway, Windskiff & Great Sundial Citadel!
     sky.setTimePreset(0); // Golden Hour
+    shadowTide.setHourIndex(0, true); // IV · Harbor Low-Tide parts Harbor Bay right in frame!
     quest.forcePreAlignRelays([0]);
     quest.forceCollectShards(7);
+    quest.forceCollectMoonRelics(1);
     monuments.cairns[2].discovered = true;
 
-    const px = -190;
-    const pz = 171;
+    const px = -186;
+    const pz = 169;
     const py = sampleContinentalHeight(px, pz);
     Object.assign(physics.state, {
       mode: 'foot',
@@ -193,14 +220,16 @@ if (requestedView) {
     quest.setPinnedDistrict('pine-observatory');
     routeNav.selectRouteSlot(0);
     cameraDirector.setShowcaseCamera(
-      { x: -198.4, y: py + 4.2, z: 178.4 },
-      { x: -84, y: 30.0, z: 64 }
+      { x: -195.8, y: py + 4.8, z: 176.8 },
+      { x: -86, y: 27.5, z: 66 }
     );
   } else if (requestedView === 'skiff') {
-    // 2-skiff: Sailing Trimaran Windskiff across caustic turquoise reef shoals past the Mossy Sea-Arch (134, 208) toward Cedarwatch Lighthouse (255, 205)!
+    // 2-skiff: Sailing Trimaran Windskiff across sunlit caustic coral shoals past the Sculpted Continuous Natural Limestone Sea-Arch toward Cedarwatch Lighthouse!
     sky.setTimePreset(1); // Crisp Midday reef caustics
+    shadowTide.setHourIndex(3, true); // XVI · Frostpeak Eclipse -> Reef bathed in blazing sunlight (+1.2x Windskiff speed!)
     quest.forcePreAlignRelays([0, 1]);
     quest.forceCollectShards(12);
+    quest.forceCollectMoonRelics(2);
     monuments.cairns[2].discovered = true;
     monuments.cairns[3].discovered = true;
 
@@ -228,17 +257,19 @@ if (requestedView) {
     quest.setPinnedDistrict('cedarwatch-lighthouse');
     routeNav.selectRouteSlot(1);
     cameraDirector.setShowcaseCamera(
-      { x: 83.2, y: 7.4, z: 238.8 },
-      { x: 204, y: 12.2, z: 206 }
+      { x: 76.5, y: 9.2, z: 233.5 },
+      { x: 185, y: 11.2, z: 210 }
     );
   } else if (requestedView === 'glider') {
-    // 3-glider: Soaring on Gull-Wing Glider looking straight through all 7 open Roman arches of Amber Gorge Viaduct & turquoise canyon river!
+    // 3-glider: Soaring on Gull-Wing Glider toward 7-Arch Roman Amber Gorge Viaduct with twin canyon waterfalls & golden arch god-rays!
     sky.setTimePreset(2); // Crimson Sunset
+    shadowTide.setHourIndex(3, true); // XVI · Frostpeak Eclipse -> Amber Gorge bathed in Crimson Sunset (+92m Thermal Updraft active!)
     quest.forcePreAlignRelays([0, 1, 3], {
-      headline: '✦ THERMAL UPDRAFT CAUGHT',
-      detail: 'SOARING TOWARD AMBER GORGE VIADUCT · 3 OF 5 RELAYS ALIGNED',
+      headline: '✦ SUNLIT THERMAL UPDRAFT IGNITED',
+      detail: 'AMBER GORGE VIADUCT · 3 OF 5 RELAYS ALIGNED · 4/6 MOON-RELICS',
     });
     quest.forceCollectShards(17);
+    quest.forceCollectMoonRelics(4);
     monuments.cairns[2].discovered = true;
     monuments.cairns[3].discovered = true;
     monuments.cairns[4].discovered = true;
@@ -270,10 +301,12 @@ if (requestedView) {
       { x: 275, y: 22.0, z: -175 }
     );
   } else if (requestedView === 'atlas') {
-    // 4-atlas: Full 3D Hillshaded Topographic World Atlas open over sunlit archipelago
+    // 4-atlas: Full 3D Hillshaded Topographic World Atlas showing Live Gnomon Shadow-Tide Wedge & Parted Sunken Harbor Bridge!
     sky.setTimePreset(0);
+    shadowTide.setHourIndex(0, true); // IV · Harbor Low-Tide clearly visible sweeping SW across Lantern Harbor Bay!
     quest.forcePreAlignRelays([0, 1, 3]);
     quest.forceCollectShards(18);
+    quest.forceCollectMoonRelics(4);
     monuments.cairns[2].discovered = true;
     monuments.cairns[3].discovered = true;
     quest.setPinnedDistrict('amber-viaduct');
@@ -319,7 +352,7 @@ function animate(now) {
   const wind = sky.getWindVector();
 
   if (gameStarted && !atlas.isOpen() && !showcaseView) {
-    physics.updatePhysics(dt, input.state, cameraDirector.getYaw(), wind, windskiff);
+    physics.updatePhysics(dt, input.state, cameraDirector.getYaw(), wind, windskiff, shadowTide);
   } else {
     windskiff.root.position.set(physics.state.skiffX, 0.36, physics.state.skiffZ);
     windskiff.root.rotation.y = physics.state.skiffYaw;
@@ -333,6 +366,7 @@ function animate(now) {
     }
   }
 
+  shadowTide.updateShadowTide(dt, elapsed);
   explorer.updateAnimation(elapsed, physics.state);
   quest.updateDiscovery(dt, physics.state);
 
@@ -340,12 +374,18 @@ function animate(now) {
   routeNav.evaluateThreeRoutes(physics.state, activeTarget);
   routeNav.updateRouteMotes(elapsed, physics.state, activeTarget);
 
-  monuments.updateMonuments(elapsed);
+  monuments.updateMonuments(elapsed, undefined, shadowTide.getShadowAngle());
   foliage.updateFoliage(elapsed);
   livingWorld.updateLivingWorld(elapsed);
 
-  sky.updateDayNightAndWeather(dt, elapsed, physics.state);
-  ocean.updateOceanUniforms(elapsed, sky.sunDir, sky.getPreset());
+  sky.updateDayNightAndWeather(dt, elapsed, physics.state, shadowTide);
+  ocean.updateOceanUniforms(
+    elapsed,
+    sky.sunDir,
+    sky.getPreset(),
+    shadowTide.getShadowAngle(),
+    shadowTide.getShadowHalfWidth()
+  );
   cameraDirector.updateCamera(dt, physics.state);
   audio.updateAmbience(physics.state);
 
@@ -358,10 +398,21 @@ function animate(now) {
     stats: {
       relaysAligned: quest.getAlignedCount(),
       relaysTotal: monuments.relays.length,
+      moonRelicsCollected: quest.getCollectedMoonRelicsCount(),
+      moonRelicsTotal: shadowTide.moonRelics.length,
       shardsCollected: quest.getCollectedShardsCount(),
       shardsTotal: foliage.shards.length,
       cairnsDiscovered: quest.getDiscoveredCairnsCount(),
       cairnsTotal: monuments.cairns.length,
+    },
+    shadowTide: {
+      hour: shadowTide.getCurrentHour(),
+      angle: shadowTide.getShadowAngle(),
+      halfWidth: shadowTide.getShadowHalfWidth(),
+      causeways: shadowTide.causeways,
+      moonRelics: shadowTide.moonRelics,
+      exposedId: shadowTide.getCurrentHour().exposedId,
+      isInShadow: shadowTide.isInShadow,
     },
     wind,
     timePresetName: sky.getPreset().name,

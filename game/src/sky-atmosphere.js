@@ -222,7 +222,7 @@ export function createAtmosphericSkyShader(scene) {
     cycleTimePreset: () => applyPreset(presetIndex + 1),
     setTimePreset: (idx) => applyPreset(idx),
     getWindVector: () => ({ x: Math.cos(windAngle), z: Math.sin(windAngle), angle: windAngle, knots: 15, cardinal: 'NE' }),
-    updateDayNightAndWeather(dt, elapsed, focusPos) {
+    updateDayNightAndWeather(dt, elapsed, focusPos, shadowTide = null) {
       skyUniforms.uTime.value = elapsed;
       windAngle = Math.PI * 0.22 + Math.sin(elapsed * 0.04) * 0.3;
       const wx = Math.cos(windAngle);
@@ -247,13 +247,16 @@ export function createAtmosphericSkyShader(scene) {
       }
 
       for (const tv of thermalVisuals) {
+        const shaded = shadowTide ? shadowTide.isInShadow(tv.col.x, tv.col.z) : false;
         const span = tv.col.topY - tv.baseY;
         tv.rings.forEach((ring, idx) => {
-          const prog = (elapsed * 0.24 + idx / tv.rings.length) % 1;
+          const speed = shaded ? 0.08 : 0.28;
+          const prog = (elapsed * speed + idx / tv.rings.length) % 1;
           ring.position.y = tv.baseY + prog * span;
-          ring.rotation.z = elapsed * 1.4 + idx;
-          const s = 0.72 + Math.sin(prog * Math.PI) * 0.4;
+          ring.rotation.z = elapsed * (shaded ? 0.5 : 1.5) + idx;
+          const s = (shaded ? 0.48 : 0.76) + Math.sin(prog * Math.PI) * (shaded ? 0.16 : 0.42);
           ring.scale.set(s, s, 1);
+          ring.visible = !shaded || idx % 2 === 0;
         });
       }
     },

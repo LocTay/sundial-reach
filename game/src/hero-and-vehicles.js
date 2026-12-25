@@ -211,6 +211,20 @@ export function createArticulatedExplorer(scene, pbr) {
   pack.add(bag, scroll, scrollCapL, scrollCapR, lanternArm, lanternOrb, lanternLight);
   bodyRig.add(pack);
 
+  // Sweeping Layered Asymmetric Adventurer Travel Cloak with Gilded Gold Hem Trim (-Z drape!)
+  const cloakPivot = new THREE.Group();
+  cloakPivot.position.set(0, 1.64, -0.22);
+  const capeGeo = new THREE.CylinderGeometry(0.32, 0.62, 1.08, 10, 4, true, Math.PI * 0.58, Math.PI * 0.84);
+  const capeMesh = new THREE.Mesh(capeGeo, mantleMat);
+  capeMesh.position.y = -0.52;
+  const goldHem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.60, 0.63, 0.08, 10, 1, true, Math.PI * 0.58, Math.PI * 0.84),
+    brassMat
+  );
+  goldHem.position.y = -1.04;
+  cloakPivot.add(capeMesh, goldHem);
+  bodyRig.add(cloakPivot);
+
   // Flowing Multi-Segment Crimson Wind Scarf trailing toward -Z!
   const scarfSegments = [];
   let scarfParent = bodyRig;
@@ -267,6 +281,22 @@ export function createArticulatedExplorer(scene, pbr) {
   const rightArm = makeArm(-1);
   const leftLeg = makeLeg(1);
   const rightLeg = makeLeg(-1);
+
+  // Gilded Astrolabe Sundial Wayfinder Staff carried in right hand (signature Explorer silhouette!)
+  const staffGroup = new THREE.Group();
+  staffGroup.position.set(0, -0.62, 0.14);
+  staffGroup.rotation.x = 0.24;
+  const staffShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 2.25, 8), leatherMat);
+  staffShaft.position.y = 0.42;
+  const staffRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 6, 18), brassMat);
+  staffRing.position.y = 1.66;
+  const staffGem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.11, 0),
+    new THREE.MeshBasicMaterial({ color: 0x6ef7e6 })
+  );
+  staffGem.position.y = 1.66;
+  staffGroup.add(staffShaft, staffRing, staffGem);
+  rightArm.add(staffGroup);
 
   // Overhead Glider mounted to Explorer
   const glider = createGullWingGlider(pbr);
@@ -344,7 +374,13 @@ export function createArticulatedExplorer(scene, pbr) {
         }
       }
 
-      // Flowing crimson scarf physics
+      // Flowing crimson cloak & scarf physics + spinning Astrolabe Staff ring!
+      staffGroup.visible = !isGliding;
+      staffRing.rotation.y = elapsed * 2.2;
+      staffGem.rotation.y = -elapsed * 3.0;
+      cloakPivot.rotation.x = isGliding
+        ? 0.42 + Math.sin(elapsed * 8.0) * 0.08
+        : 0.10 + Math.min(0.32, speed * 0.015) + Math.sin(elapsed * 5.2) * 0.05;
       const windAmp = 0.14 + Math.min(1, speed / 28) * 0.38;
       scarfSegments.forEach((seg, idx) => {
         seg.rotation.x = 0.18 * (1 - Math.min(1, speed / 22)) + Math.sin(elapsed * 7.5 - idx * 0.85) * windAmp * 0.45;
