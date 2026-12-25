@@ -6,6 +6,7 @@ import { createCartographerHud } from './cartographer-hud.js';
 import { buildFoliageAndProps } from './foliage-instancer.js';
 import { createArticulatedExplorer, createTrimaranWindskiff } from './hero-and-vehicles.js';
 import { createInputController } from './input-bindings.js';
+import { createIslandKeepersAndCommissions } from './island-settlements-and-npc-quests.js';
 import { buildAllMonumentDistricts } from './landmarks-3d.js';
 import { createLivingWorldActors } from './npcs-and-wildlife.js';
 import { createGerstnerOceanSystem } from './ocean-shader.js';
@@ -18,6 +19,7 @@ import { createProceduralSoundscape } from './spatial-audio.js';
 import { createSundialShadowTideSystem } from './sundial-shadow-tide.js';
 import { buildErodedTerrainMesh, sampleContinentalHeight } from './terrain-erosion.js';
 import { createTraversalPhysics } from './traversal-physics.js';
+import { createDynamicWindCurrentsAndSlipstreams } from './weather-and-wind-currents.js';
 import { createTopographicWorldAtlas } from './world-atlas-map.js';
 import { LANDMARK_DISTRICTS, PLAYER_START, SKIFF_START } from './world-config.js';
 
@@ -52,6 +54,8 @@ scene.add(ocean.mesh);
 
 const monuments = buildAllMonumentDistricts(scene, pbr);
 const shadowTide = createSundialShadowTideSystem(scene, pbr);
+const islandKeepers = createIslandKeepersAndCommissions(scene, pbr);
+const slipstreams = createDynamicWindCurrentsAndSlipstreams(scene, pbr);
 const foliage = buildFoliageAndProps(scene, pbr);
 const livingWorld = createLivingWorldActors(scene, pbr);
 
@@ -131,15 +135,24 @@ const input = createInputController(canvas, {
   onInteract: () => {
     if (!gameStarted) return;
     const item = quest.getNearestInteractable(physics.state);
-    if (!item) return;
-    if (item.type === 'relay') {
-      quest.alignRelay(item.relay);
-    } else if (item.type === 'board') {
-      physics.boardWindskiff();
-      audio.playShardChime(2);
-    } else if (item.type === 'disembark') {
-      physics.disembarkWindskiff();
-      audio.playShardChime(0);
+    if (item) {
+      if (item.type === 'relay') {
+        quest.alignRelay(item.relay);
+        return;
+      } else if (item.type === 'board') {
+        physics.boardWindskiff();
+        audio.playShardChime(2);
+        return;
+      } else if (item.type === 'disembark') {
+        physics.disembarkWindskiff();
+        audio.playShardChime(0);
+        return;
+      }
+    }
+    const keeper = islandKeepers.findNearestKeeper(physics.state);
+    if (keeper) {
+      islandKeepers.speakToKeeper(keeper);
+      audio.playShardChime(3);
     }
   },
   onSelectRoute: (idx) => {
@@ -257,8 +270,8 @@ if (requestedView) {
     quest.setPinnedDistrict('cedarwatch-lighthouse');
     routeNav.selectRouteSlot(1);
     cameraDirector.setShowcaseCamera(
-      { x: 76.5, y: 9.2, z: 233.5 },
-      { x: 185, y: 11.2, z: 210 }
+      { x: 72.5, y: 10.2, z: 235.5 },
+      { x: 185, y: 8.8, z: 207 }
     );
   } else if (requestedView === 'glider') {
     // 3-glider: Soaring on Gull-Wing Glider toward 7-Arch Roman Amber Gorge Viaduct with twin canyon waterfalls & golden arch god-rays!
@@ -369,6 +382,11 @@ function animate(now) {
   shadowTide.updateShadowTide(dt, elapsed);
   explorer.updateAnimation(elapsed, physics.state);
   quest.updateDiscovery(dt, physics.state);
+  slipstreams.updateSlipstreams(dt, elapsed, physics.state, shadowTide, (gate) => {
+    audio.playRelayChord(4);
+    quest.showToast('✦ SLIPSTREAM SURGE BOOST', `${gate.name.toUpperCase()} · +15 M/S VELOCITY SURGE`, 3.0);
+    quest.addLog(gate.name, 'Threaded dynamic archipelago wind current ring', 'SURGE');
+  });
 
   const activeTarget = quest.getActiveTarget(physics.state);
   routeNav.evaluateThreeRoutes(physics.state, activeTarget);
@@ -394,17 +412,29 @@ function animate(now) {
       LANDMARK_DISTRICTS.find((d) => d.id === (activeTarget.id || activeTarget.districtId))) ||
     LANDMARK_DISTRICTS[2];
 
+  const statsSnapshot = {
+    relaysAligned: quest.getAlignedCount(),
+    relaysTotal: monuments.relays.length,
+    moonRelicsCollected: quest.getCollectedMoonRelicsCount(),
+    moonRelicsTotal: shadowTide.moonRelics.length,
+    shardsCollected: quest.getCollectedShardsCount(),
+    shardsTotal: foliage.shards.length,
+    cairnsDiscovered: quest.getDiscoveredCairnsCount(),
+    cairnsTotal: monuments.cairns.length,
+    gatesPassed: slipstreams.getPassedCount(),
+  };
+  islandKeepers.updateKeepers(dt, elapsed, statsSnapshot);
+
+  let interactCtx = quest.getNearestInteractable(physics.state);
+  if (!interactCtx && !showcaseView) {
+    const nearKeeper = islandKeepers.findNearestKeeper(physics.state);
+    if (nearKeeper) {
+      interactCtx = { key: 'E', text: `Speak with ${nearKeeper.name}` };
+    }
+  }
+
   const hudState = {
-    stats: {
-      relaysAligned: quest.getAlignedCount(),
-      relaysTotal: monuments.relays.length,
-      moonRelicsCollected: quest.getCollectedMoonRelicsCount(),
-      moonRelicsTotal: shadowTide.moonRelics.length,
-      shardsCollected: quest.getCollectedShardsCount(),
-      shardsTotal: foliage.shards.length,
-      cairnsDiscovered: quest.getDiscoveredCairnsCount(),
-      cairnsTotal: monuments.cairns.length,
-    },
+    stats: statsSnapshot,
     shadowTide: {
       hour: shadowTide.getCurrentHour(),
       angle: shadowTide.getShadowAngle(),
@@ -414,6 +444,7 @@ function animate(now) {
       exposedId: shadowTide.getCurrentHour().exposedId,
       isInShadow: shadowTide.isInShadow,
     },
+    slipstreamGates: slipstreams.gates,
     wind,
     timePresetName: sky.getPreset().name,
     player: {
@@ -430,7 +461,8 @@ function animate(now) {
     activeRouteIndex: routeNav.getSelectedSlot(),
     logEntries: quest.getLogs(),
     toast: quest.getToast(),
-    contextPrompt: quest.getNearestInteractable(physics.state),
+    dialogue: islandKeepers.getActiveDialogue(),
+    contextPrompt: interactCtx,
     relays: monuments.relays,
     shards: foliage.shards,
     atlasOpen: atlas.isOpen(),

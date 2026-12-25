@@ -33,6 +33,10 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
   const interactEl = document.getElementById('interact-prompt');
   const interactKey = document.getElementById('interact-key');
   const interactText = document.getElementById('interact-text');
+  const dialogueEl = document.getElementById('dialogue-card');
+  const dlgSpeaker = document.getElementById('dlg-speaker');
+  const dlgText = document.getElementById('dlg-text');
+  const dlgReward = document.getElementById('dlg-reward');
   const minichartProg = document.getElementById('minichart-progress');
 
   // Pre-build 3D diegetic landmark pin DOM elements
@@ -67,6 +71,7 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
       activeRouteIndex,
       logEntries,
       toast,
+      dialogue,
       contextPrompt,
       relays,
       atlasOpen,
@@ -162,6 +167,18 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
         </div>`
         )
         .join('');
+    }
+
+    // Diegetic Keeper Chronicle Dialogue Card
+    if (dialogueEl) {
+      if (dialogue && !atlasOpen) {
+        dialogueEl.classList.remove('hidden');
+        dlgSpeaker.textContent = dialogue.speaker;
+        dlgText.textContent = dialogue.text;
+        dlgReward.textContent = dialogue.reward;
+      } else {
+        dialogueEl.classList.add('hidden');
+      }
     }
 
     // Context Interaction Pill

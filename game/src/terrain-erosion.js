@@ -285,17 +285,17 @@ export function buildErodedTerrainMesh(pbr) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('aMasks', new THREE.BufferAttribute(masks, 3));
 
-  // Repeat bumpMap across world so every boulder shelf, cobble & grass meadow has crisp 3D micro-relief!
-  const terrainBump = pbr.cliff.bumpMap.clone();
-  terrainBump.repeat.set(68, 68);
+  // Use organic micro-blade grass bumpMap on rolling meadows (eliminates square rock-grid tiling on green hills!)
+  const terrainBump = pbr.grass.bumpMap.clone();
+  terrainBump.repeat.set(56, 56);
   terrainBump.needsUpdate = true;
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     bumpMap: terrainBump,
-    bumpScale: 1.45,
-    roughness: 0.84,
-    metalness: 0.03,
+    bumpScale: 0.42,
+    roughness: 0.86,
+    metalness: 0.02,
   });
 
   mat.onBeforeCompile = (shader) => {
@@ -334,24 +334,25 @@ export function buildErodedTerrainMesh(pbr) {
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-         vec3 gNear = texture2D(uGrassTex, vWorldP.xz * 0.07).rgb;
-         vec3 gFar  = texture2D(uGrassTex, vWorldP.xz * 0.017).rgb;
-         vec3 grassTex = mix(gNear, gFar, 0.35);
+         vec3 gNear = texture2D(uGrassTex, vWorldP.xz * 0.055).rgb;
+         vec3 gFar  = texture2D(uGrassTex, vWorldP.xz * 0.013).rgb;
+         vec3 grassTex = mix(gNear, gFar, 0.48);
 
          vec3 bw = pow(abs(normalize(vWorldN)), vec3(3.0));
          bw /= (bw.x + bw.y + bw.z + 0.0001);
-         vec3 cliffTex = texture2D(uCliffTex, vWorldP.zy * 0.045).rgb * bw.x
-                       + texture2D(uCliffTex, vWorldP.xz * 0.045).rgb * bw.y
-                       + texture2D(uCliffTex, vWorldP.xy * 0.045).rgb * bw.z;
+         vec3 cliffTex = texture2D(uCliffTex, vWorldP.zy * 0.042).rgb * bw.x
+                       + texture2D(uCliffTex, vWorldP.xz * 0.042).rgb * bw.y
+                       + texture2D(uCliffTex, vWorldP.xy * 0.042).rgb * bw.z;
 
-         vec3 cobbleTex = texture2D(uCobbleTex, vWorldP.xz * 0.17).rgb;
+         vec3 cobbleTex = texture2D(uCobbleTex, vWorldP.xz * 0.16).rgb;
          float snowZone = smoothstep(58.0, 74.0, vWorldP.y);
-         vec3 surf = mix(grassTex * 1.44, cliffTex * 1.30, vMasks.y);
-         surf = mix(surf, cobbleTex * 1.28, vMasks.x);
-         surf = mix(surf, vec3(1.04), snowZone * 0.85);
+         // Sunlit painterly rolling hills + crisp stratified cliff ledges + cobble causeways
+         vec3 surf = mix(grassTex * 1.48, cliffTex * 1.32, vMasks.y);
+         surf = mix(surf, cobbleTex * 1.30, vMasks.x);
+         surf = mix(surf, vec3(1.05), snowZone * 0.88);
 
-         float dappled = 0.91 + 0.13 * sin(vWorldP.x * 0.015 + vWorldP.z * 0.012);
-         diffuseColor.rgb *= surf * dappled;`
+         float cloudDapple = 0.90 + 0.14 * sin(vWorldP.x * 0.012 + vWorldP.z * 0.010) * cos(vWorldP.z * 0.009);
+         diffuseColor.rgb *= surf * cloudDapple;`
       )
       .replace(
         '#include <roughnessmap_fragment>',

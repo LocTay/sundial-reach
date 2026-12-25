@@ -94,11 +94,18 @@ export function createGullWingGlider(pbr) {
     outerPivot.add(outerWing);
 
     const ribbon = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.14, 2.4, 1, 4),
-      new THREE.MeshBasicMaterial({ color: 0xffe494, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(0.12, 2.1, 1, 4),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe69c,
+        transparent: true,
+        opacity: 0.44,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
     );
     ribbon.rotation.x = Math.PI / 2;
-    ribbon.position.set(side * 1.62, 0, -2.25);
+    ribbon.position.set(side * 1.62, -0.02, -2.05);
     outerPivot.add(ribbon);
 
     innerPivot.add(outerPivot);
@@ -560,22 +567,44 @@ export function createTrimaranWindskiff(scene, pbr, startCfg = { x: -164, z: 144
   hullGroup.add(pennant);
   hullGroup.add(sailPivot);
 
-  // Dynamic V-Shape Water Foam Wake trailing behind (-Z)
+  // Dynamic Multi-Ribbon V-Shape Foaming Water Wake & Outrigger Rooster-Tails trailing behind (-Z)!
   const wakeGroup = new THREE.Group();
   const wakeMat = new THREE.MeshBasicMaterial({
-    color: 0xf4fcff,
+    color: 0xf0fdff,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const sprayMat = new THREE.MeshBasicMaterial({
+    color: 0x8ef9f2,
+    transparent: true,
+    opacity: 0.56,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 9.5), wakeMat);
-    arm.rotation.x = -Math.PI / 2;
-    arm.rotation.z = side * 0.27;
-    arm.position.set(side * 1.9, -0.58, -5.2);
-    wakeGroup.add(arm);
+    const mainArm = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 13.5), wakeMat);
+    mainArm.rotation.x = -Math.PI / 2;
+    mainArm.rotation.z = side * 0.28;
+    mainArm.position.set(side * 2.1, 0.22, -7.2);
+    mainArm.renderOrder = 2;
+    wakeGroup.add(mainArm);
+
+    // Outrigger pontoon foaming ribbons
+    const pontoonWake = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 10.5), sprayMat);
+    pontoonWake.rotation.x = -Math.PI / 2;
+    pontoonWake.rotation.z = side * 0.14;
+    pontoonWake.position.set(side * 3.35, 0.24, -6.4);
+    pontoonWake.renderOrder = 2;
+    wakeGroup.add(pontoonWake);
   }
+  const centerWash = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 11.5), sprayMat);
+  centerWash.rotation.x = -Math.PI / 2;
+  centerWash.position.set(0, 0.20, -6.8);
+  centerWash.renderOrder = 2;
+  wakeGroup.add(centerWash);
   root.add(wakeGroup);
 
   root.traverse((o) => {

@@ -354,6 +354,44 @@ html, body {
   white-space: nowrap;
 }
 
+/* Diegetic Keeper Dialogue Chronicle Card */
+.dialogue-card {
+  position: absolute;
+  bottom: 84px;
+  left: 52%;
+  transform: translateX(-50%);
+  width: min(520px, 54vw);
+  padding: 10px 16px;
+  background: rgba(8, 26, 26, 0.92);
+  border: 1.5px solid var(--gold);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.dlg-speaker {
+  font-family: Georgia, serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+  margin-bottom: 3px;
+}
+
+.dlg-text {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f7f1e3;
+}
+
+.dlg-reward {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--teal);
+  margin-top: 4px;
+}
+
 /* Interact Prompt */
 .interact-prompt {
   position: absolute;

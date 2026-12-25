@@ -50,17 +50,17 @@ export const SUNKEN_CAUSEWAYS = [
     name: 'Harbor Sunken Causeway',
     hourIndex: 0,
     azimuth: -0.85,
-    width: 9.2,
+    width: 9.6,
     deckY: 0.35,
     points: [
-      [-166, 138],
-      [-136, 98],
-      [-100, 56],
-      [-64, 24],
+      [-174, 132],
+      [-146, 86],
+      [-108, 44],
+      [-64, 16],
     ],
     moonRelics: [
-      { id: 'moon-harbor-1', name: 'Tidekeeper Pearl', x: -136, z: 98 },
-      { id: 'moon-harbor-2', name: 'Lantern Shoal Prism', x: -100, z: 56 },
+      { id: 'moon-harbor-1', name: 'Tidekeeper Pearl', x: -146, z: 86 },
+      { id: 'moon-harbor-2', name: 'Lantern Shoal Prism', x: -108, z: 44 },
     ],
   },
   {
@@ -288,20 +288,52 @@ export function createSundialShadowTideSystem(scene, pbr) {
       foundation.position.y = -3.1;
       slabGroup.add(foundation);
 
-      // Glowing bioluminescent cyan tide-strips & carved stone obelisk bollards lining both edges!
+      // Glowing bioluminescent cyan tide-strips, shimmering parted-sea foam walls & carved obelisk bollards!
+      const wallMat = new THREE.MeshBasicMaterial({
+        color: 0x5ff7e6,
+        transparent: true,
+        opacity: 0.30,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
       for (const sx of [-cw.width * 0.46, cw.width * 0.46]) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, segLen + 1.2), runeMat);
-        strip.position.set(sx, 0.36, 0);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, segLen + 1.2), runeMat);
+        strip.position.set(sx, 0.38, 0);
         slabGroup.add(strip);
+
+        // Shimmering parted-water wall rising slightly outside the marble bridge edges!
+        const tideCurtain = new THREE.Mesh(new THREE.PlaneGeometry(segLen + 1.6, 1.55), wallMat);
+        tideCurtain.rotation.y = Math.PI / 2;
+        tideCurtain.position.set(sx * 1.26, 0.82, 0);
+        slabGroup.add(tideCurtain);
 
         for (const zFrac of [-0.36, 0.36]) {
           const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 2.8, 6), runeStoneMat);
           obelisk.position.set(sx * 1.06, 1.4, zFrac * segLen);
           obelisk.castShadow = true;
-          const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), runeMat);
-          cap.position.set(sx * 1.06, 3.05, zFrac * segLen);
+          const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), runeMat);
+          cap.position.set(sx * 1.06, 3.1, zFrac * segLen);
           slabGroup.add(obelisk, cap);
         }
+      }
+
+      // Iconic Ancient Sunken Stone Torii/Archway framing the middle segment of each parted Shadow-Tide bridge!
+      if (i === 1) {
+        const torii = new THREE.Group();
+        for (const ax of [-cw.width * 0.52, cw.width * 0.52]) {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 7.2, 8), runeStoneMat);
+          pillar.position.set(ax, 3.6, 0);
+          pillar.castShadow = true;
+          torii.add(pillar);
+        }
+        const archBeam = new THREE.Mesh(new THREE.BoxGeometry(cw.width + 2.8, 0.95, 1.15), marbleMat);
+        archBeam.position.set(0, 7.35, 0);
+        const crestRune = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), runeMat);
+        crestRune.position.set(0, 8.55, 0);
+        torii.add(archBeam, crestRune);
+        cwGroup.userData.torii = torii;
+        slabGroup.add(torii);
       }
 
       cwGroup.add(slabGroup);
@@ -371,6 +403,10 @@ export function createSundialShadowTideSystem(scene, pbr) {
       // When flooded by sunlight: rests cleanly submerged below the waves (-3.45m -> clear for Windskiff & canyon rapids!).
       cw.group.position.y = -3.45 + cw.exposedAmount * 3.80;
       cw.runeMat.opacity = 0.16 + cw.exposedAmount * 0.78;
+      if (cw.group.userData.torii) {
+        cw.group.userData.torii.visible = cw.exposedAmount > 0.15;
+        cw.group.userData.torii.scale.y = Math.max(0.05, cw.exposedAmount);
+      }
     }
 
     for (const mr of moonRelics) {

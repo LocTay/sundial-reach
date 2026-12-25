@@ -62,9 +62,9 @@ const OCEAN_VERT = `
     float innerPart = (1.0 - smoothstep(uShadowHalfWidth * 0.68, uShadowHalfWidth * 1.02, aDiff)) * radialMask;
     float edgeBand = exp(-pow((aDiff - uShadowHalfWidth * 0.96) / 0.075, 2.0)) * radialMask;
 
-    // Physically depress water inside Gnomon Shadow & lift frothy tide-walls along its edges!
-    wp.y -= innerPart * 2.15;
-    wp.y += edgeBand * 0.72;
+    // Physically depress water inside Gnomon Shadow & lift dramatic parted-sea surge walls along its edges!
+    wp.y -= innerPart * 2.55;
+    wp.y += edgeBand * 1.15;
 
     vWorldPos = wp.xyz;
     vShadowMask = innerPart;

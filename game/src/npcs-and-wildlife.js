@@ -107,7 +107,7 @@ export function createLivingWorldActors(scene, pbr) {
   const sailColors = [0xfff2d6, 0xf2c678, 0xe88d67, 0xfaf6ec];
 
   const seaLoops = [
-    { cx: 120, cz: 155, rx: 95, rz: 58, speed: 0.085, phase: 0.4 },
+    { cx: 185, cz: 132, rx: 68, rz: 44, speed: 0.085, phase: 0.4 },
     { cx: -75, cz: 215, rx: 68, rz: 46, speed: -0.095, phase: 2.2 },
     { cx: 175, cz: 35, rx: 75, rz: 82, speed: 0.075, phase: 3.9 },
     { cx: -215, cz: 35, rx: 62, rz: 74, speed: -0.08, phase: 1.1 },

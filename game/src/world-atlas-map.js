@@ -400,6 +400,18 @@ export function createTopographicWorldAtlas(onSelectDistrict, onRotateSundial) {
     // Live Rotating Great Sundial Shadow-Tide Wedge + Parted Sunken Marble Causeways
     drawShadowTideOverlay(ctx, toAtlas, state.shadowTide, true);
 
+    // Glowing Slipstream Boost Gates (Sea Current Rings & Aerial Solar Rings)
+    if (state.slipstreamGates) {
+      for (const g of state.slipstreamGates) {
+        const gp = toAtlas(g.x, g.z);
+        ctx.strokeStyle = g.kind === 'sea' ? 'rgba(95, 247, 230, 0.85)' : 'rgba(255, 224, 128, 0.88)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(gp.px, gp.py, 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     // Thermal updraft rings on chart (bright gold when sunlit, dimmed when shaded)
     ctx.lineWidth = 1.6;
     for (const col of THERMAL_COLUMNS) {

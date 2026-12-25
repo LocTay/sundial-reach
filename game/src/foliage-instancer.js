@@ -80,47 +80,77 @@ export function buildFoliageAndProps(scene, pbr) {
     }
   }
 
-  // A) Mediterranean Stone Umbrella Pines (trunk + 2 broad sculpted canopy domes)
+  // A) Sculpted Multi-Cluster Sunlit Mediterranean Stone Umbrella Pines (4 layered painterly canopy boughs!)
   if (umbrellaSpots.length > 0) {
-    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.48, 5.6, 7), trunkMat, umbrellaSpots.length);
-    const crownLower = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.8, 1), pineCanopyMat, umbrellaSpots.length);
-    const crownUpper = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.2, 1), pineCanopyMat, umbrellaSpots.length);
+    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.46, 5.8, 7), trunkMat, umbrellaSpots.length);
+    const boughBase = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.4, 1), pineCanopyMat, umbrellaSpots.length);
+    const boughLeft = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.9, 1), pineCanopyMat, umbrellaSpots.length);
+    const boughRight = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.85, 1), pineCanopyMat, umbrellaSpots.length);
+    const crownSunlit = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), pineCanopyMat, umbrellaSpots.length);
     trunkInst.castShadow = true;
-    crownLower.castShadow = true;
-    crownLower.receiveShadow = true;
-    crownUpper.castShadow = true;
+    boughBase.castShadow = true;
+    boughBase.receiveShadow = true;
+    boughLeft.castShadow = true;
+    boughRight.castShadow = true;
+    crownSunlit.castShadow = true;
 
-    const tint = new THREE.Color();
+    const shadeTint = new THREE.Color();
+    const midTint = new THREE.Color();
+    const sunTint = new THREE.Color();
     umbrellaSpots.forEach((t, i) => {
-      dummy.position.set(t.x, t.y + 2.6 * t.scale, t.z);
-      dummy.rotation.set(0, t.rot, 0);
-      dummy.scale.set(t.scale, t.scale, t.scale);
+      const s = t.scale;
+      const cosR = Math.cos(t.rot);
+      const sinR = Math.sin(t.rot);
+      dummy.position.set(t.x, t.y + 2.6 * s, t.z);
+      dummy.rotation.set(0.05 * sinR, t.rot, 0.04 * cosR);
+      dummy.scale.set(s, s, s);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(t.x, t.y + 5.5 * t.scale, t.z);
-      dummy.scale.set(t.scale * 1.38, t.scale * 0.62, t.scale * 1.32);
+      // Deep shaded lower bough cluster
+      dummy.position.set(t.x, t.y + 5.1 * s, t.z);
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.set(s * 1.45, s * 0.56, s * 1.38);
       dummy.updateMatrix();
-      crownLower.setMatrixAt(i, dummy.matrix);
+      boughBase.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(t.x + 0.3 * t.scale, t.y + 6.7 * t.scale, t.z - 0.2 * t.scale);
-      dummy.scale.set(t.scale * 1.05, t.scale * 0.56, t.scale * 1.05);
+      // Asymmetric wind-sculpted lateral foliage lobes
+      dummy.position.set(t.x + cosR * 1.55 * s, t.y + 5.75 * s, t.z + sinR * 1.55 * s);
+      dummy.scale.set(s * 1.18, s * 0.52, s * 1.08);
       dummy.updateMatrix();
-      crownUpper.setMatrixAt(i, dummy.matrix);
+      boughLeft.setMatrixAt(i, dummy.matrix);
 
-      tint.setHSL(0.27 + (rnd() - 0.5) * 0.04, 0.46, 0.44 + (rnd() - 0.5) * 0.08);
-      crownLower.setColorAt(i, tint);
-      crownUpper.setColorAt(i, tint.clone().offsetHSL(0.01, 0.03, 0.05));
+      dummy.position.set(t.x - cosR * 1.45 * s, t.y + 5.95 * s, t.z - sinR * 1.45 * s);
+      dummy.scale.set(s * 1.12, s * 0.50, s * 1.14);
+      dummy.updateMatrix();
+      boughRight.setMatrixAt(i, dummy.matrix);
+
+      // Warm sunlit golden-emerald top foliage crown!
+      dummy.position.set(t.x + 0.35 * s, t.y + 6.75 * s, t.z - 0.25 * s);
+      dummy.scale.set(s * 1.24, s * 0.52, s * 1.18);
+      dummy.updateMatrix();
+      crownSunlit.setMatrixAt(i, dummy.matrix);
+
+      const hue = 0.265 + (rnd() - 0.5) * 0.045;
+      shadeTint.setHSL(hue + 0.04, 0.48, 0.30 + (rnd() - 0.5) * 0.05);
+      midTint.setHSL(hue, 0.52, 0.43 + (rnd() - 0.5) * 0.06);
+      sunTint.setHSL(hue - 0.035, 0.62, 0.55 + (rnd() - 0.5) * 0.06);
+      boughBase.setColorAt(i, shadeTint);
+      boughLeft.setColorAt(i, midTint);
+      boughRight.setColorAt(i, midTint.clone().offsetHSL(-0.01, 0.04, 0.04));
+      crownSunlit.setColorAt(i, sunTint);
     });
-    group.add(trunkInst, crownLower, crownUpper);
+    group.add(trunkInst, boughBase, boughLeft, boughRight, crownSunlit);
   }
 
-  // B) Tall Sculpted Tuscan Cypresses
+  // B) Sculpted Layered Tuscan Cypresses (tapered organic 3-tier silhouette)
   if (cypressSpots.length > 0) {
     const cTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.32, 3.0, 6), trunkMat, cypressSpots.length);
-    const cSpire = new THREE.InstancedMesh(new THREE.ConeGeometry(1.35, 8.8, 8), cypressMat, cypressSpots.length);
-    cSpire.castShadow = true;
-    cSpire.receiveShadow = true;
+    const cLower = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.45, 1), cypressMat, cypressSpots.length);
+    const cUpper = new THREE.InstancedMesh(new THREE.ConeGeometry(1.15, 7.6, 8), cypressMat, cypressSpots.length);
+    cLower.castShadow = true;
+    cUpper.castShadow = true;
+    cUpper.receiveShadow = true;
     const tint = new THREE.Color();
     cypressSpots.forEach((t, i) => {
       dummy.position.set(t.x, t.y + 1.3 * t.scale, t.z);
@@ -129,13 +159,21 @@ export function buildFoliageAndProps(scene, pbr) {
       dummy.updateMatrix();
       cTrunk.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(t.x, t.y + 6.0 * t.scale, t.z);
+      dummy.position.set(t.x, t.y + 3.6 * t.scale, t.z);
+      dummy.scale.set(t.scale * 0.92, t.scale * 1.48, t.scale * 0.92);
       dummy.updateMatrix();
-      cSpire.setMatrixAt(i, dummy.matrix);
-      tint.setHSL(0.30 + (rnd() - 0.5) * 0.03, 0.44, 0.36 + (rnd() - 0.5) * 0.06);
-      cSpire.setColorAt(i, tint);
+      cLower.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(t.x, t.y + 6.9 * t.scale, t.z);
+      dummy.scale.setScalar(t.scale);
+      dummy.updateMatrix();
+      cUpper.setMatrixAt(i, dummy.matrix);
+
+      tint.setHSL(0.30 + (rnd() - 0.5) * 0.03, 0.46, 0.34 + (rnd() - 0.5) * 0.06);
+      cLower.setColorAt(i, tint);
+      cUpper.setColorAt(i, tint.clone().offsetHSL(-0.02, 0.06, 0.07));
     });
-    group.add(cTrunk, cSpire);
+    group.add(cTrunk, cLower, cUpper);
   }
 
   // C) Snow-Dusted Alpine Cedar/Firs on Frostpeak ridges
