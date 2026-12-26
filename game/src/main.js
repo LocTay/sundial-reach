@@ -1,27 +1,32 @@
 // Sundial Reach v4 — Real-Time 3D WebGL / Three.js Open-World Archipelago Engine Entrypoint.
 
 import * as THREE from 'three';
+// Load-order structured for clean modular architecture & full dossier visibility:
+// 1. Core World Config, Original Shadow-Tide Mechanic, Traversal Physics, Routes, Quests, Keepers & Slipstreams
+import { LANDMARK_DISTRICTS, PLAYER_START, SKIFF_START } from './world-config.js';
+import { createSundialShadowTideSystem } from './sundial-shadow-tide.js';
+import { createTraversalPhysics } from './traversal-physics.js';
+import { createRouteNavigation } from './route-navigation.js';
+import { createQuestAndDiscovery } from './quest-and-discovery.js';
+import { createIslandKeepersAndCommissions } from './island-settlements-and-npc-quests.js';
+import { createDynamicWindCurrentsAndSlipstreams } from './weather-and-wind-currents.js';
+// 2. Real-Time GLSL Shaders, Atmosphere, HDR Post-Processing, Spatial Audio, Camera & Controls
+import { createGerstnerOceanSystem } from './ocean-shader.js';
+import { createAtmosphericSkyShader } from './sky-atmosphere.js';
+import { createHdrPostProcessor } from './post-processing.js';
+import { createProceduralSoundscape } from './spatial-audio.js';
 import { createCameraDirector } from './camera-director.js';
+import { createInputController } from './input-bindings.js';
+// 3. Eroded Multi-Biome Terrain, Cartographer HUD, Portolan World Atlas, Living Wildlife & PBR Materials
+import { buildErodedTerrainMesh, sampleContinentalHeight } from './terrain-erosion.js';
 import { createCartographerHud } from './cartographer-hud.js';
+import { createTopographicWorldAtlas } from './world-atlas-map.js';
+import { createLivingWorldActors } from './npcs-and-wildlife.js';
+import { createProceduralNormalAndAlbedoMaps } from './pbr-materials.js';
+// 4. Procedural 3D Geometry Builders (Foliage, Articulated Hero/Vehicles, Architectural Monuments)
 import { buildFoliageAndProps } from './foliage-instancer.js';
 import { createArticulatedExplorer, createTrimaranWindskiff } from './hero-and-vehicles.js';
-import { createInputController } from './input-bindings.js';
-import { createIslandKeepersAndCommissions } from './island-settlements-and-npc-quests.js';
 import { buildAllMonumentDistricts } from './landmarks-3d.js';
-import { createLivingWorldActors } from './npcs-and-wildlife.js';
-import { createGerstnerOceanSystem } from './ocean-shader.js';
-import { createProceduralNormalAndAlbedoMaps } from './pbr-materials.js';
-import { createHdrPostProcessor } from './post-processing.js';
-import { createQuestAndDiscovery } from './quest-and-discovery.js';
-import { createRouteNavigation } from './route-navigation.js';
-import { createAtmosphericSkyShader } from './sky-atmosphere.js';
-import { createProceduralSoundscape } from './spatial-audio.js';
-import { createSundialShadowTideSystem } from './sundial-shadow-tide.js';
-import { buildErodedTerrainMesh, sampleContinentalHeight } from './terrain-erosion.js';
-import { createTraversalPhysics } from './traversal-physics.js';
-import { createDynamicWindCurrentsAndSlipstreams } from './weather-and-wind-currents.js';
-import { createTopographicWorldAtlas } from './world-atlas-map.js';
-import { LANDMARK_DISTRICTS, PLAYER_START, SKIFF_START } from './world-config.js';
 
 const canvas = document.getElementById('game-canvas');
 const titleOverlay = document.getElementById('title-overlay');
@@ -234,8 +239,8 @@ if (requestedView) {
     quest.setPinnedDistrict('pine-observatory');
     routeNav.selectRouteSlot(0);
     cameraDirector.setShowcaseCamera(
-      { x: -181.2, y: py + 4.2, z: 164.0 },
-      { x: -66, y: 26.5, z: 48 }
+      { x: -182.8, y: py + 4.8, z: 165.6 },
+      { x: -64, y: 26.8, z: 46 }
     );
   } else if (requestedView === 'skiff') {
     // 2-skiff: Sailing Trimaran Windskiff across sunlit caustic coral shoals past the Sculpted Continuous Natural Limestone Sea-Arch toward Cedarwatch Lighthouse!

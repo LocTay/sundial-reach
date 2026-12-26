@@ -172,12 +172,12 @@ export function createSundialShadowTideSystem(scene, pbr) {
   root.name = 'SundialShadowTide3D';
 
   const marbleMat = new THREE.MeshStandardMaterial({
-    color: 0xf1ece0,
+    color: 0xefe6d6,
     map: pbr.cobble.map,
     bumpMap: pbr.cobble.bumpMap,
-    bumpScale: 0.42,
-    roughness: 0.56,
-    metalness: 0.06,
+    bumpScale: 0.36,
+    roughness: 0.62,
+    metalness: 0.05,
   });
 
   const runeStoneMat = new THREE.MeshStandardMaterial({
@@ -225,19 +225,18 @@ export function createSundialShadowTideSystem(scene, pbr) {
         float flow2 = cos(vUv.x * 14.0 + vUv.y * 12.0 - uTime * 4.4) * 0.5 + 0.5;
         float caust = pow(flow1 * flow2, 1.6);
 
-        vec3 deepTeal = vec3(0.05, 0.52, 0.68);
-        vec3 brightAqua = vec3(0.24, 0.92, 0.88);
-        vec3 foamWhite = vec3(0.95, 1.0, 1.0);
+        vec3 deepTeal = vec3(0.06, 0.44, 0.60);
+        vec3 brightAqua = vec3(0.22, 0.78, 0.80);
+        vec3 foamWhite = vec3(0.84, 0.96, 0.98);
 
-        vec3 col = mix(deepTeal, brightAqua, vUv.y * 0.78 + caust * 0.35);
-        float crestFoam = smoothstep(0.66, 0.96, vUv.y + (flow1 - 0.5) * 0.16);
-        float baseFoam = (1.0 - smoothstep(0.0, 0.22, vUv.y)) * 0.65;
-        col = mix(col, foamWhite, clamp(crestFoam + baseFoam * flow2, 0.0, 1.0));
+        vec3 col = mix(deepTeal, brightAqua, vUv.y * 0.72 + caust * 0.25);
+        float crestFoam = smoothstep(0.76, 0.98, vUv.y + (flow1 - 0.5) * 0.12) * 0.42;
+        col = mix(col, foamWhite, crestFoam);
 
-        float endFade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
-        float topFade = 1.0 - smoothstep(0.88, 1.0, vUv.y);
-        float alpha = (0.18 + crestFoam * 0.34 + caust * 0.14) * endFade * (0.20 + 0.80 * topFade);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.56));
+        float endFade = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
+        float topFade = 1.0 - smoothstep(0.78, 1.0, vUv.y);
+        float alpha = (0.14 + crestFoam * 0.28 + caust * 0.10) * endFade * (0.25 + 0.75 * topFade);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.36));
       }
     `,
   });

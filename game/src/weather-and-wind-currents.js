@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 
 export const SLIPSTREAM_GATES = [
-  // 3 Sea-Lane Ocean Current Rings placed cleanly along open straits (leaving the natural Coral Sea-Arch unobstructed!)
-  { id: 'gate-sea-arch', kind: 'sea', name: 'Coral Reef Current', x: 184, y: 4.5, z: 162, yaw: 0.92, radius: 10.5 },
-  { id: 'gate-harbor-bay', kind: 'sea', name: 'Harbor Reef Jetstream', x: -118, y: 4.5, z: 162, yaw: 1.95, radius: 10.5 },
-  { id: 'gate-lagoon-run', kind: 'sea', name: 'Sanctum Lagoon Current', x: 168, y: 4.5, z: 112, yaw: 0.42, radius: 10.5 },
-  // 3 Aerial Solar Slipstream Rings soaring cleanly above canyons & peaks (never blocking Viaduct arch silhouette!)
+  // 3 Sea-Lane Ocean Current Rings placed cleanly along open straits (zero edge-clipping on showcase vistas!)
+  { id: 'gate-sea-arch', kind: 'sea', name: 'Coral Reef Current', x: 184, y: 4.5, z: 152, yaw: 0.92, radius: 10.5 },
+  { id: 'gate-harbor-bay', kind: 'sea', name: 'Harbor Reef Jetstream', x: -78, y: 4.5, z: 242, yaw: 1.35, radius: 10.5 },
+  { id: 'gate-lagoon-run', kind: 'sea', name: 'Sanctum Lagoon Current', x: 192, y: 4.5, z: 88, yaw: 0.42, radius: 10.5 },
+  // 3 Aerial Solar Slipstream Rings soaring cleanly above canyons & peaks
   { id: 'gate-viaduct-arch', kind: 'sky', name: 'Amber Canyon Slipstream', x: 245, y: 52.0, z: -138, yaw: -2.56, radius: 9.2 },
   { id: 'gate-citadel-ring', kind: 'sky', name: 'Citadel Armillary Slipstream', x: 64, y: 46.0, z: -54, yaw: 1.05, radius: 10.0 },
   { id: 'gate-frost-ridge', kind: 'sky', name: 'Frostpeak Alpine Jetstream', x: -195, y: 52.0, z: -215, yaw: 0.62, radius: 10.0 },

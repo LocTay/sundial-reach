@@ -163,13 +163,13 @@ export function buildAllMonumentDistricts(scene, pbr) {
         float topLip = 1.0 - smoothstep(0.90, 1.0, vUv.y);
         float splashFade = smoothstep(0.0, 0.18, vUv.y);
 
-        vec3 aquaCore = vec3(0.24, 0.68, 0.74);
-        vec3 mistWhite = vec3(0.92, 0.98, 1.0);
-        float foam = smoothstep(0.42, 0.84, streaks) + (1.0 - smoothstep(0.0, 0.22, vUv.y)) * 0.38;
-        vec3 col = mix(aquaCore, mistWhite, clamp(foam, 0.0, 1.0));
+        vec3 aquaCore = vec3(0.28, 0.66, 0.72);
+        vec3 mistWarm = vec3(0.94, 0.92, 0.88);
+        float foam = smoothstep(0.45, 0.86, streaks) + (1.0 - smoothstep(0.0, 0.22, vUv.y)) * 0.32;
+        vec3 col = mix(aquaCore, mistWarm, clamp(foam, 0.0, 1.0));
 
-        float alpha = edgeMask * topLip * (0.20 + 0.80 * splashFade) * (0.30 + 0.36 * clamp(foam, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.56));
+        float alpha = edgeMask * topLip * (0.18 + 0.82 * splashFade) * (0.22 + 0.26 * clamp(foam, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.36));
       }
     `,
   });
@@ -925,13 +925,13 @@ export function buildAllMonumentDistricts(scene, pbr) {
       viaduct.add(lintel);
     }
 
-    // Delicate Soft Roman Aqueduct Spillway Streams (narrow natural arcs tucked in arch shadow — never wide white stickers!)
-    const wfLeft = createCliffWaterfall(1.85, 29.0);
-    wfLeft.position.set(-22.2, 0.0, 1.2);
+    // Delicate Soft Roman Aqueduct Spillway Mist Streams (subtle sunset-lit translucency)
+    const wfLeft = createCliffWaterfall(1.45, 28.5);
+    wfLeft.position.set(-22.2, 0.0, 1.0);
     viaduct.add(wfLeft);
 
-    const wfRight = createCliffWaterfall(1.85, 29.0);
-    wfRight.position.set(22.2, 0.0, 1.2);
+    const wfRight = createCliffWaterfall(1.45, 28.5);
+    wfRight.position.set(22.2, 0.0, 1.0);
     viaduct.add(wfRight);
 
     // Sculpted Sandstone Cornice Band & Gilded Spandrel Medallions + Terraced Red-Rock Riverbank Boulders!

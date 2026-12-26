@@ -145,10 +145,10 @@ const OCEAN_FRAG = `
       waterCol += pow(vec3(0.38, 0.84, 0.80), vec3(2.2)) * caust * shallowMask * 0.34;
     }
 
-    // Subtle warm golden sunset sheen on sunlit horizon water + clean cerulean Fresnel sky reflection
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
-    vec3 skyReflect = mix(uFogColor * 0.88, uSkyZenith * 1.18, 0.56);
-    waterCol = mix(waterCol, skyReflect, fresnel * 0.50);
+    // Subtle warm golden sunset sheen on sunlit horizon water + serene cerulean Fresnel sky reflection
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+    vec3 warmHorizonReflect = mix(uFogColor * 0.94, uSkyZenith * 1.15, 0.48);
+    waterCol = mix(waterCol, warmHorizonReflect, fresnel * 0.54);
 
     // Gnomon Shadow-Tide deepening: calm navy-indigo shadow wedge with gentle luminous turquoise rim (NO zebra bands!)
     vec3 shadowIndigo = pow(vec3(0.015, 0.09, 0.22), vec3(2.2));

@@ -375,19 +375,20 @@ export function createArticulatedExplorer(scene, pbr) {
   const leftLeg = makeLeg(1);
   const rightLeg = makeLeg(-1);
 
-  // Gilded Astrolabe Sundial Wayfinder Staff carried in right hand (signature Explorer silhouette!)
+  // Gilded Astrolabe Sundial Wayfinder Staff carried gracefully at right side (compact proportions — never blocks hat!)
   const staffGroup = new THREE.Group();
-  staffGroup.position.set(0, -0.62, 0.14);
-  staffGroup.rotation.x = 0.24;
-  const staffShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 2.25, 8), leatherMat);
-  staffShaft.position.y = 0.42;
-  const staffRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 6, 18), brassMat);
-  staffRing.position.y = 1.66;
+  staffGroup.position.set(-0.04, -0.58, 0.14);
+  staffGroup.rotation.x = 0.42;
+  staffGroup.rotation.z = -0.14;
+  const staffShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.62, 8), leatherMat);
+  staffShaft.position.y = 0.16;
+  const staffRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 6, 16), brassMat);
+  staffRing.position.y = 1.06;
   const staffGem = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.11, 0),
+    new THREE.OctahedronGeometry(0.07, 0),
     new THREE.MeshBasicMaterial({ color: 0x6ef7e6 })
   );
-  staffGem.position.y = 1.66;
+  staffGem.position.y = 1.06;
   staffGroup.add(staffShaft, staffRing, staffGem);
   rightArm.add(staffGroup);
 
