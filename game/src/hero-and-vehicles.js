@@ -301,20 +301,20 @@ export function createArticulatedExplorer(scene, pbr) {
   pack.add(bag, scroll, scrollCapL, scrollCapR, lanternArm, lanternOrb, lanternLight);
   bodyRig.add(pack);
 
-  // Sweeping Layered Embroidered Cartographer Cloak (UV-centered sun-astrolabe crest on back!) + Gilded Hem Trim!
+  // Sweeping Layered Embroidered Cartographer Cloak (gracefully tapered silhouette with sun-astrolabe crest!)
   const cloakPivot = new THREE.Group();
   cloakPivot.position.set(0, 1.64, -0.22);
-  const capeGeo = new THREE.CylinderGeometry(0.32, 0.62, 1.12, 14, 4, true, Math.PI * 0.56, Math.PI * 0.88);
+  const capeGeo = new THREE.CylinderGeometry(0.28, 0.48, 1.06, 14, 4, true, Math.PI * 0.62, Math.PI * 0.76);
   const capeMesh = new THREE.Mesh(capeGeo, mantleMat);
-  capeMesh.position.y = -0.54;
-  const collarTrim = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.045, 6, 16), brassMat);
+  capeMesh.position.y = -0.52;
+  const collarTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 6, 16), brassMat);
   collarTrim.rotation.x = Math.PI / 2;
   collarTrim.position.y = -0.02;
   const goldHem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.60, 0.63, 0.075, 14, 1, true, Math.PI * 0.56, Math.PI * 0.88),
+    new THREE.CylinderGeometry(0.46, 0.49, 0.06, 14, 1, true, Math.PI * 0.62, Math.PI * 0.76),
     brassMat
   );
-  goldHem.position.y = -1.07;
+  goldHem.position.y = -1.02;
   cloakPivot.add(capeMesh, collarTrim, goldHem);
   bodyRig.add(cloakPivot);
 
@@ -719,7 +719,7 @@ export function createTrimaranWindskiff(scene, pbr, startCfg = { x: -164, z: 144
         vec3 surfWhite = vec3(0.98, 1.0, 1.0);
         vec3 col = mix(aquaWash, surfWhite, smoothstep(0.28, 0.72, foamMask));
 
-        float alpha = foamMask * sternFade * tailFade * sideFade * clamp(uSpeed * 1.15, 0.0, 1.0) * 0.95;
+        float alpha = foamMask * sternFade * tailFade * sideFade * clamp(uSpeed * 0.85, 0.0, 1.0) * 0.56;
         if (alpha < 0.015) discard;
         gl_FragColor = vec4(col, alpha);
       }

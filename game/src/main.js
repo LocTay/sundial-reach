@@ -206,17 +206,17 @@ if (requestedView) {
   hud.setVisible(true);
 
   if (requestedView === 'vista') {
-    // 1-vista: Harbor Waterfront Gatehouses, Colorful Stalls, Swaying Lantern Portal, Parted Shadow-Tide Sunken Causeway, Windskiff & Great Sundial Citadel!
+    // 1-vista: Wide-open serene Golden Hour panorama sweeping up the stone causeway toward the Great Sundial Citadel, flanked by parted Harbor Bay & Frostpeak Observatory!
     sky.setTimePreset(0); // Golden Hour
-    shadowTide.setHourIndex(0, true); // IV · Harbor Low-Tide parts Harbor Bay right in frame!
+    shadowTide.setHourIndex(0, true); // IV · Harbor Low-Tide parts Harbor Bay cleanly on the left!
     quest.syncShadowTideLog(shadowTide.getCurrentHour());
     quest.forcePreAlignRelays([0]);
     quest.forceCollectShards(7);
     quest.forceCollectMoonRelics(1);
     monuments.cairns[2].discovered = true;
 
-    const px = -186;
-    const pz = 169;
+    const px = -176;
+    const pz = 158;
     const py = sampleContinentalHeight(px, pz);
     Object.assign(physics.state, {
       mode: 'foot',
@@ -224,18 +224,18 @@ if (requestedView) {
       y: py,
       z: pz,
       yaw: Math.atan2(0 - px, -15 - pz),
-      horizontalSpeed: 5.5,
+      horizontalSpeed: 6.2,
       grounded: true,
-      skiffX: -164,
-      skiffZ: 144,
+      skiffX: -158,
+      skiffZ: 140,
       skiffYaw: Math.PI * 0.64,
       skiffSpeed: 0,
     });
     quest.setPinnedDistrict('pine-observatory');
     routeNav.selectRouteSlot(0);
     cameraDirector.setShowcaseCamera(
-      { x: -195.8, y: py + 4.8, z: 176.8 },
-      { x: -86, y: 27.5, z: 66 }
+      { x: -181.2, y: py + 4.2, z: 164.0 },
+      { x: -66, y: 26.5, z: 48 }
     );
   } else if (requestedView === 'skiff') {
     // 2-skiff: Sailing Trimaran Windskiff across sunlit caustic coral shoals past the Sculpted Continuous Natural Limestone Sea-Arch toward Cedarwatch Lighthouse!
@@ -310,11 +310,11 @@ if (requestedView) {
     routeNav.selectRouteSlot(2);
     cameraDirector.setShowcaseCamera(
       {
-        x: 275 + 73.5 * Math.sin(0.58) + 1.2,
-        y: 31.8,
-        z: -175 + 73.5 * Math.cos(0.58) - 0.8,
+        x: 275 + 71.0 * Math.sin(0.58) + 1.0,
+        y: 31.2,
+        z: -175 + 71.0 * Math.cos(0.58) - 0.6,
       },
-      { x: 275, y: 22.0, z: -175 }
+      { x: 275, y: 23.0, z: -175 }
     );
   } else if (requestedView === 'atlas') {
     // 4-atlas: Full 3D Hillshaded Topographic World Atlas showing Live Gnomon Shadow-Tide Wedge & Parted Sunken Harbor Bridge!

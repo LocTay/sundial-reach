@@ -215,12 +215,11 @@ export function createLivingWorldActors(scene, pbr) {
     depthWrite: false,
   });
 
-  // Placed right along scenic Windskiff Coral Sea-Arch lane (staggered jump phases so leaping dolphins shine in 2-skiff!) & Harbor Bay!
+  // Placed cleanly along distant outer reef sea lanes (keeps the serene Sea-Arch approach crystal clean!)
   const dolphinSpecs = [
-    { cx: 112, cz: 220, r: 13, speed: 0.48, phase: 0.10, jumpSpeed: 1.65 },
-    { cx: 118, cz: 214, r: 12, speed: 0.48, phase: 1.75, jumpSpeed: 1.65 },
-    { cx: 106, cz: 232, r: 10, speed: -0.42, phase: 3.10, jumpSpeed: 1.55 },
-    { cx: 152, cz: 196, r: 22, speed: -0.45, phase: 2.0, jumpSpeed: 1.9 },
+    { cx: 185, cz: 175, r: 22, speed: 0.45, phase: 0.10, jumpSpeed: 1.6 },
+    { cx: 192, cz: 168, r: 20, speed: 0.45, phase: 1.75, jumpSpeed: 1.6 },
+    { cx: 152, cz: 196, r: 24, speed: -0.42, phase: 2.0, jumpSpeed: 1.8 },
     { cx: -128, cz: 138, r: 20, speed: 0.42, phase: 1.4, jumpSpeed: 1.8 },
   ];
 

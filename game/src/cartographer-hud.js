@@ -151,8 +151,8 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
       });
     }
 
-    // Cartographer Log (show concise top 3 entries so the right-side archipelago vista breathes!)
-    const visibleLogs = logEntries.slice(0, 3);
+    // Cartographer Log (clean top 2 entries on vista/gameplay so the right ocean panorama opens wide!)
+    const visibleLogs = logEntries.slice(0, 2);
     const logSig = visibleLogs.map((l) => `${l.title}:${l.tag}`).join('|');
     if (logEntriesEl && logSig !== lastLogSig) {
       lastLogSig = logSig;
@@ -208,6 +208,12 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
         continue;
       }
 
+      // Hide distant secondary pins that visually stack on top of the Great Sundial Citadel from Harbor vista!
+      if (lm.id === 'amber-viaduct' && dist > 380) {
+        el.style.opacity = '0';
+        continue;
+      }
+
       const pinHeight =
         lm.id === 'sundial-spire'
           ? lm.peak + 55
@@ -229,8 +235,8 @@ export function createCartographerHud(camera, onPickRoute, onRotateSundial) {
       // Safe-zone check so 3D world pins NEVER collide with Top Bar, Top-Left Pill, Right Dock, or Bottom-Left Minimap!
       const inTopBar = sy < 62;
       const inBottomBar = sy > vh - 42;
-      const inLeftBanner = sx < 425 && sy < (toast.visible ? 166 : 108);
-      const inRightDock = sx > vw - 290 && sy < 375;
+      const inLeftBanner = sx < 445 && sy < (toast.visible ? 196 : 112);
+      const inRightDock = sx > vw - 290 && sy < 330;
       const inMinimap = sx < 268 && sy > vh - 205;
       const outOfHorizontal = sx < 76 || sx > vw - 76;
 

@@ -62,10 +62,10 @@ const OCEAN_VERT = `
     float innerPart = (1.0 - smoothstep(uShadowHalfWidth * 0.68, uShadowHalfWidth * 1.02, aDiff)) * radialMask;
     float edgeBand = exp(-pow((aDiff - uShadowHalfWidth * 0.96) / 0.075, 2.0)) * radialMask;
 
-    // Physically depress water inside Gnomon Shadow & lift dramatic parted-sea curling surge walls along its edges!
-    float surgeCrest = sin(rDist * 0.14 - uTime * 3.4) * 0.28 + 0.72;
-    wp.y -= innerPart * 2.85;
-    wp.y += edgeBand * (1.85 + surgeCrest * 0.55);
+    // Physically depress water inside Gnomon Shadow with smooth, serene parted basin & subtle rolling crest!
+    float surgeCrest = sin(rDist * 0.08 - uTime * 2.2) * 0.14 + 0.86;
+    wp.y -= innerPart * 2.2;
+    wp.y += edgeBand * (0.92 + surgeCrest * 0.25);
 
     vWorldPos = wp.xyz;
     vShadowMask = innerPart;
@@ -103,11 +103,11 @@ const OCEAN_FRAG = `
   }
 
   float causticPattern(vec2 p, float t) {
-    vec2 uv1 = p * 0.22 + vec2(t * 0.18, -t * 0.14);
-    vec2 uv2 = p * 0.29 + vec2(-t * 0.15, t * 0.21);
+    vec2 uv1 = p * 0.16 + vec2(t * 0.14, -t * 0.11);
+    vec2 uv2 = p * 0.22 + vec2(-t * 0.12, t * 0.16);
     float a = abs(sin(uv1.x + sin(uv1.y * 1.3)) + cos(uv1.y + cos(uv1.x * 1.2)));
     float b = abs(sin(uv2.x - cos(uv2.y * 1.4)) + cos(uv2.y - sin(uv2.x * 1.1)));
-    return pow(clamp(1.0 - min(a, b) * 0.56, 0.0, 1.0), 3.0);
+    return pow(clamp(1.0 - min(a, b) * 0.54, 0.0, 1.0), 3.4);
   }
 
   void main() {
@@ -117,96 +117,79 @@ const OCEAN_FRAG = `
     float terrainH = mix(-14.0, hSample * 72.0 - 14.0, inBounds);
     float waterDepth = max(0.0, vWorldPos.y - terrainH);
 
-    // Multi-frequency Gerstner ripple normals + micro sun-glitter facets
-    float nx = cos(vWorldPos.x * 0.11 + uTime * 1.7) * 0.13
-             + cos((vWorldPos.x - vWorldPos.z) * 0.24 + uTime * 1.35) * 0.085
-             + sin(vWorldPos.x * 0.52 - uTime * 2.4) * 0.045;
-    float nz = -sin(vWorldPos.z * 0.12 - uTime * 1.45) * 0.13
-             + sin((vWorldPos.x + vWorldPos.z) * 0.22 + uTime * 1.05) * 0.085
-             + cos(vWorldPos.z * 0.48 + uTime * 2.2) * 0.045;
+    // Subtle serene Gerstner ripples for silky coastal reflections
+    float nx = cos(vWorldPos.x * 0.09 + uTime * 1.35) * 0.08
+             + cos((vWorldPos.x - vWorldPos.z) * 0.19 + uTime * 1.10) * 0.055
+             + sin(vWorldPos.x * 0.42 - uTime * 1.85) * 0.025;
+    float nz = -sin(vWorldPos.z * 0.10 - uTime * 1.20) * 0.08
+             + sin((vWorldPos.x + vWorldPos.z) * 0.18 + uTime * 0.90) * 0.055
+             + cos(vWorldPos.z * 0.40 + uTime * 1.75) * 0.025;
     vec3 N = normalize(vec3(-nx, 1.0, -nz));
     vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 L = normalize(uSunDir);
 
-    // Jewel-tone Mediterranean Linear-HDR Ocean (crystal turquoise shoals -> teal -> rich cerulean -> deep cobalt)
-    vec3 reefSand   = pow(vec3(0.28, 0.90, 0.80), vec3(2.2));
-    vec3 turquoise  = pow(vec3(0.06, 0.64, 0.76), vec3(2.2));
-    vec3 azureMid   = pow(vec3(0.03, 0.37, 0.64), vec3(2.2));
-    vec3 deepCobalt = pow(vec3(0.014, 0.15, 0.36), vec3(2.2));
+    // Serene painterly Mediterranean Linear-HDR Ocean (soft aquamarine shallows -> deep cerulean -> sapphire)
+    vec3 reefSand   = pow(vec3(0.18, 0.72, 0.70), vec3(2.2));
+    vec3 turquoise  = pow(vec3(0.05, 0.46, 0.62), vec3(2.2));
+    vec3 azureMid   = pow(vec3(0.03, 0.28, 0.52), vec3(2.2));
+    vec3 deepCobalt = pow(vec3(0.015, 0.12, 0.30), vec3(2.2));
 
     vec3 waterCol = mix(reefSand, turquoise, smoothstep(0.0, 2.8, waterDepth));
-    waterCol = mix(waterCol, azureMid, smoothstep(2.3, 7.2, waterDepth));
-    waterCol = mix(waterCol, deepCobalt, smoothstep(6.2, 14.0, waterDepth));
+    waterCol = mix(waterCol, azureMid, smoothstep(2.4, 7.6, waterDepth));
+    waterCol = mix(waterCol, deepCobalt, smoothstep(6.6, 14.5, waterDepth));
 
-    // Submerged coral garden warm color accents in shallow crystal water (depths 0.6m..4.5m)
-    float coralZone = smoothstep(0.4, 1.5, waterDepth) * (1.0 - smoothstep(2.8, 5.2, waterDepth));
-    if (coralZone > 0.02) {
-      float patchN = vnoise(vWorldPos.xz * 0.075);
-      vec3 coralHue = mix(pow(vec3(0.14, 0.72, 0.58), vec3(2.2)), pow(vec3(0.68, 0.42, 0.36), vec3(2.2)), smoothstep(0.58, 0.82, patchN));
-      waterCol = mix(waterCol, coralHue, coralZone * smoothstep(0.46, 0.76, patchN) * 0.36);
-    }
-
-    // Underwater sun caustics across coral reefs & canyon riverbed
-    float shallowMask = 1.0 - smoothstep(0.3, 7.0, waterDepth);
+    // Delicate underwater sun caustics across shallow reefs (never harsh neon!)
+    float shallowMask = 1.0 - smoothstep(0.4, 5.8, waterDepth);
     if (shallowMask > 0.01) {
-      float caust = causticPattern(vWorldPos.xz + N.xz * 2.8, uTime);
-      waterCol += pow(vec3(0.52, 0.98, 0.90), vec3(2.2)) * caust * shallowMask * 0.72;
+      float caust = causticPattern(vWorldPos.xz + N.xz * 2.2, uTime);
+      waterCol += pow(vec3(0.38, 0.84, 0.80), vec3(2.2)) * caust * shallowMask * 0.34;
     }
 
-    // Translucent emerald-cyan subsurface scattering through sunlit wave crests & parted-sea surge walls!
-    float waveCrest = clamp((vWorldPos.y + 0.15) * 0.85, 0.0, 1.0);
-    float sssAngle = pow(max(dot(V, -L + N * 0.55), 0.0), 3.0);
-    vec3 sssCol = pow(vec3(0.18, 0.90, 0.82), vec3(2.2));
-    waterCol += sssCol * (sssAngle * 0.24 + waveCrest * 0.09 + vSurgeWall * 0.45);
+    // Subtle warm golden sunset sheen on sunlit horizon water + clean cerulean Fresnel sky reflection
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+    vec3 skyReflect = mix(uFogColor * 0.88, uSkyZenith * 1.18, 0.56);
+    waterCol = mix(waterCol, skyReflect, fresnel * 0.50);
 
-    // Gnomon Shadow-Tide deepening & bioluminescent teal parted-sea shimmer!
-    vec3 shadowIndigo = pow(vec3(0.018, 0.11, 0.26), vec3(2.2));
-    waterCol = mix(waterCol, shadowIndigo, vShadowMask * 0.66);
+    // Gnomon Shadow-Tide deepening: calm navy-indigo shadow wedge with gentle luminous turquoise rim (NO zebra bands!)
+    vec3 shadowIndigo = pow(vec3(0.015, 0.09, 0.22), vec3(2.2));
+    waterCol = mix(waterCol, shadowIndigo, vShadowMask * 0.60);
+    vec3 bioRim = pow(vec3(0.28, 0.86, 0.84), vec3(2.2));
+    waterCol += bioRim * vSurgeWall * 0.38;
 
-    float bioShimmer = causticPattern(vWorldPos.xz * 1.45, uTime * 1.7);
-    vec3 bioCyan = pow(vec3(0.34, 0.99, 0.93), vec3(2.2));
-    waterCol += bioCyan * vShadowMask * bioShimmer * 0.34;
-
-    // Clean Mediterranean cerulean-azure Fresnel sky reflection
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
-    vec3 skyReflect = mix(pow(vec3(0.16, 0.58, 0.85), vec3(2.2)), uSkyZenith * 1.28, 0.48);
-    waterCol = mix(waterCol, skyReflect, fresnel * 0.48);
-
-    // Liquid-gold sun glitter sparkles along specular path (suppressed inside Gnomon shadow!)
+    // Liquid-gold sun glitter path strictly along specular reflection (suppressed inside Gnomon shadow!)
     vec3 H = normalize(L + V);
-    float sunLit = 1.0 - vShadowMask * 0.86;
-    float specDiamond = pow(max(dot(N, H), 0.0), 280.0) * 3.8 * sunLit;
-    float specBroad   = pow(max(dot(N, H), 0.0), 36.0) * 0.20 * sunLit;
+    float sunLit = 1.0 - vShadowMask * 0.88;
+    float specDiamond = pow(max(dot(N, H), 0.0), 260.0) * 3.2 * sunLit;
+    float specBroad   = pow(max(dot(N, H), 0.0), 28.0) * 0.16 * sunLit;
     waterCol += uSunColor * (specDiamond + specBroad);
 
-    // Amber Gorge Canyon River: warm golden-sunset reflection + rushing whitewater current streaks beneath Viaduct!
+    // Canyon River beneath Amber Gorge Viaduct: deep jewel emerald-teal with warm sunset bounce (NO neon cyan slab!)
     float canyonDist = length(vWorldPos.xz - vec2(275.0, -175.0));
-    float canyonMask = 1.0 - smoothstep(45.0, 108.0, canyonDist);
+    float canyonMask = 1.0 - smoothstep(42.0, 108.0, canyonDist);
     if (canyonMask > 0.01) {
-      float flowStreak = vnoise(vec2((vWorldPos.x * 0.82 - vWorldPos.z * 0.55) * 0.28, (vWorldPos.x * 0.55 + vWorldPos.z * 0.82) * 0.09 - uTime * 1.85));
-      float rapidRibbon = smoothstep(0.56, 0.86, flowStreak) * (0.45 + 0.55 * shallowMask);
-      vec3 sunsetBounce = uSunColor * 0.28 * (0.35 + 0.65 * fresnel);
-      waterCol += sunsetBounce * canyonMask;
-      waterCol = mix(waterCol, vec3(0.95, 0.99, 1.0), rapidRibbon * canyonMask * 0.52);
+      vec3 gorgeEmerald = pow(vec3(0.04, 0.38, 0.44), vec3(2.2));
+      float flowStreak = vnoise(vec2((vWorldPos.x * 0.82 - vWorldPos.z * 0.55) * 0.26, (vWorldPos.x * 0.55 + vWorldPos.z * 0.82) * 0.09 - uTime * 1.4));
+      float rapidRibbon = smoothstep(0.62, 0.90, flowStreak) * (0.4 + 0.6 * shallowMask);
+      waterCol = mix(waterCol, gorgeEmerald, canyonMask * 0.62);
+      waterCol += uSunColor * 0.22 * (0.35 + 0.65 * fresnel) * canyonMask;
+      waterCol = mix(waterCol, vec3(0.90, 0.96, 0.98), rapidRibbon * canyonMask * 0.26);
     }
 
-    // Organic lacy Mediterranean shoreline surf breakup (eliminates solid hard white shoreline strips!)
-    float lacy = vnoise(vWorldPos.xz * 0.36 + vec2(uTime * 0.35, -uTime * 0.28)) * 0.65
-               + vnoise(vWorldPos.xz * 0.85 - vec2(uTime * 0.55, uTime * 0.40)) * 0.35;
-    float wavePhase = sin(waterDepth * 3.9 - uTime * 2.8 + lacy * 3.4);
-    float outerBand = (1.0 - smoothstep(0.25, 2.4, waterDepth)) * smoothstep(0.35, 0.88, wavePhase * 0.5 + 0.5) * smoothstep(0.30, 0.72, lacy);
-    float beachEdge = (1.0 - smoothstep(0.0, 0.55, waterDepth)) * (0.48 + 0.52 * smoothstep(0.28, 0.72, lacy));
-    float surgeFoam = vSurgeWall * (0.55 + 0.45 * smoothstep(0.22, 0.78, lacy));
-    float foam = clamp(outerBand * 0.78 + beachEdge * 0.86 + surgeFoam * 1.05, 0.0, 1.0);
-    vec3 foamCol = mix(vec3(0.95, 0.99, 1.0), bioCyan * 1.32, vSurgeWall * 0.58);
-    waterCol = mix(waterCol, foamCol, foam * 0.88);
+    // Whisper-soft organic shoreline surf lip (NO thick solid white bands or zebra stripes!)
+    float lacy = vnoise(vWorldPos.xz * 0.32 + vec2(uTime * 0.24, -uTime * 0.18)) * 0.6
+               + vnoise(vWorldPos.xz * 0.78 - vec2(uTime * 0.38, uTime * 0.28)) * 0.4;
+    float beachEdge = (1.0 - smoothstep(0.0, 0.68, waterDepth)) * (0.42 + 0.58 * smoothstep(0.28, 0.76, lacy));
+    float surgeFoam = vSurgeWall * (0.42 + 0.58 * smoothstep(0.32, 0.78, lacy));
+    float foam = clamp(beachEdge * 0.72 + surgeFoam * 0.58, 0.0, 1.0);
+    vec3 foamCol = mix(vec3(0.92, 0.97, 0.99), bioRim * 1.12, vSurgeWall * 0.35);
+    waterCol = mix(waterCol, foamCol, foam * 0.76);
 
     float dist = length(cameraPosition - vWorldPos);
     float fogFactor = smoothstep(420.0, 1360.0, dist);
     waterCol = mix(waterCol, uFogColor, fogFactor);
 
-    float alpha = mix(0.84, 0.99, smoothstep(0.0, 2.0, waterDepth));
-    alpha = max(alpha, foam * 0.96);
+    float alpha = mix(0.88, 0.99, smoothstep(0.0, 1.8, waterDepth));
+    alpha = max(alpha, foam * 0.90);
     gl_FragColor = vec4(waterCol, alpha);
   }
 `;

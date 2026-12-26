@@ -157,19 +157,19 @@ export function buildAllMonumentDistricts(scene, pbr) {
         float s2 = n2(vec2(vUv.x * 19.0 + 3.1, vUv.y * 11.0 + uTime * 4.2));
         float streaks = s1 * 0.58 + s2 * 0.42;
 
-        // Organic wispy horizontal & vertical silhouette taper (ZERO rigid paper-strip edges!)
+        // Organic wispy horizontal & vertical silhouette taper with delicate transparent mist (zero flat white strips!)
         float centerDist = abs(vUv.x - 0.5) * 2.0;
-        float edgeMask = 1.0 - smoothstep(0.28, 0.96, centerDist + (s2 - 0.5) * 0.28);
-        float topLip = 1.0 - smoothstep(0.92, 1.0, vUv.y);
-        float splashFade = smoothstep(0.0, 0.14, vUv.y);
+        float edgeMask = 1.0 - smoothstep(0.18, 0.90, centerDist + (s2 - 0.5) * 0.30);
+        float topLip = 1.0 - smoothstep(0.90, 1.0, vUv.y);
+        float splashFade = smoothstep(0.0, 0.18, vUv.y);
 
-        vec3 aquaCore = vec3(0.26, 0.84, 0.90);
-        vec3 mistWhite = vec3(0.96, 1.0, 1.0);
-        float foam = smoothstep(0.32, 0.78, streaks) + (1.0 - smoothstep(0.0, 0.25, vUv.y)) * 0.45 + smoothstep(0.84, 0.98, vUv.y) * 0.35;
+        vec3 aquaCore = vec3(0.24, 0.68, 0.74);
+        vec3 mistWhite = vec3(0.92, 0.98, 1.0);
+        float foam = smoothstep(0.42, 0.84, streaks) + (1.0 - smoothstep(0.0, 0.22, vUv.y)) * 0.38;
         vec3 col = mix(aquaCore, mistWhite, clamp(foam, 0.0, 1.0));
 
-        float alpha = edgeMask * topLip * (0.28 + 0.72 * splashFade) * (0.48 + 0.44 * clamp(foam, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        float alpha = edgeMask * topLip * (0.20 + 0.80 * splashFade) * (0.30 + 0.36 * clamp(foam, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.56));
       }
     `,
   });
@@ -779,114 +779,39 @@ export function buildAllMonumentDistricts(scene, pbr) {
 
     worldGroup.add(quay);
 
-    // Bustling Harbor Waterfront Gatehouses, Colorful Market Stalls & High Lantern Garland framing the NE Causeway Vista!
+    // Subtle Harbor Approach Wayfinder Lantern Bollards framing the Grand Causeway (keeps the 3D vista sweep wide-open & serene!)
     const promenade = new THREE.Group();
     promenade.name = 'HarborWaterfrontPromenade';
 
-    const leftVilla = createHarborVilla(7.8, 8.2, 6.2, 0.75, 0xc93b2e);
-    const lvY = Math.max(2.0, sampleContinentalHeight(-189, 152));
-    leftVilla.position.set(-189, lvY - 0.6, 152);
-    leftVilla.rotation.y = 0.72;
+    const leftVilla = createHarborVilla(7.2, 7.2, 5.8, 0.8, 0xc93b2e);
+    const lvY = Math.max(2.0, sampleContinentalHeight(-204, 152));
+    leftVilla.position.set(-204, lvY - 0.6, 152);
+    leftVilla.rotation.y = 0.82;
     promenade.add(leftVilla);
 
-    const rightTower = createHarborVilla(6.8, 9.4, 5.8, 0.75, 0x2c6eb8);
-    const rtY = Math.max(2.0, sampleContinentalHeight(-166, 174));
-    rightTower.position.set(-166, rtY - 0.6, 174);
-    rightTower.rotation.y = -2.35;
-    promenade.add(rightTower);
-
     const frontStallL = createMarketStall(0xc93b2e);
-    frontStallL.position.set(-182.5, sampleContinentalHeight(-182.5, 159) - 0.1, 159);
-    frontStallL.rotation.y = 0.78;
+    frontStallL.position.set(-191, sampleContinentalHeight(-191, 156) - 0.1, 156);
+    frontStallL.rotation.y = 0.76;
     promenade.add(frontStallL);
 
-    const frontStallR = createMarketStall(0x2d946e);
-    frontStallR.position.set(-171.5, sampleContinentalHeight(-171.5, 169) - 0.1, 169);
-    frontStallR.rotation.y = -2.35;
-    promenade.add(frontStallR);
-
-    // Ornate Sculpted Mediterranean Limestone Harbor Gate Pylons + Bougainvillea Vines + Festive Lantern & Pennant Garland!
-    const portal = new THREE.Group();
-    const pY = sampleContinentalHeight(-176, 163);
-    portal.position.set(-176, pY - 0.2, 163);
-    portal.rotation.y = Math.PI * 0.75;
-    for (const sx of [-7.8, 7.8]) {
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 1.7), matStone);
-      plinth.position.set(sx, 0.75, 0);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.66, 7.5, 12), matStone);
-      col.position.set(sx, 5.2, 0);
-      const bandLow = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.09, 6, 16), matGold);
-      bandLow.rotation.x = Math.PI / 2;
-      bandLow.position.set(sx, 2.2, 0);
-      const bandMid = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.10, 6, 16), matGold);
-      bandMid.rotation.x = Math.PI / 2;
-      bandMid.position.set(sx, 5.4, 0);
-      const capital = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.58, 1.58), matStone);
-      capital.position.set(sx, 9.15, 0);
-      const roofCap = new THREE.Mesh(new THREE.ConeGeometry(1.24, 1.35, 4), matTerracotta);
-      roofCap.rotation.y = Math.PI / 4;
-      roofCap.position.set(sx, 10.1, 0);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matGold);
-      finial.position.set(sx, 10.88, 0);
-      portal.add(plinth, col, bandLow, bandMid, capital, roofCap, finial);
-
-      // Climbing Mediterranean bougainvillea blossoms & emerald vine tufts wrapping each harbor pillar!
-      for (let b = 0; b < 5; b++) {
-        const ang = b * 1.15 + (sx > 0 ? 0.5 : 2.1);
-        const by = 2.0 + b * 1.35;
-        const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), b % 2 === 0 ? matBougainvillea : matVineLeaf);
-        leaf.position.set(sx + Math.cos(ang) * 0.62, by, Math.sin(ang) * 0.62);
-        portal.add(leaf);
-      }
+    // Pair of low classical carved sandstone lantern bollards set neatly ahead along the causeway shoulders (never blocking the camera!)
+    for (const [bx, bz] of [[-169.5, 144.0], [-156.5, 154.0]]) {
+      const bY = Math.max(1.8, sampleContinentalHeight(bx, bz));
+      const bollard = new THREE.Group();
+      bollard.position.set(bx, bY - 0.2, bz);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 2.2, 8), matStone);
+      shaft.position.y = 1.1;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.76), matGold);
+      cap.position.y = 2.28;
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), matFireGlow);
+      lamp.userData.noShadow = true;
+      lamp.position.y = 2.62;
+      const glow = new THREE.Sprite(matLanternHalo);
+      glow.scale.set(1.5, 1.5, 1);
+      glow.position.y = 2.62;
+      bollard.add(shaft, cap, lamp, glow);
+      promenade.add(bollard);
     }
-    // Catenary bronze rope cable connecting both Harbor Portal pillars through ornate brass lanterns + festive pennants!
-    const pennantColors = [0xc93b2e, 0xe8a838, 0x2c7ea8, 0xd85c78];
-    const ropePts = [];
-    for (let g = 0; g < 9; g++) {
-      const t = g / 8;
-      const lx = -7.1 + t * 14.2;
-      const sag = Math.sin(t * Math.PI) * 1.15;
-      ropePts.push(new THREE.Vector3(lx, 9.1 - sag, 0));
-
-      const lanternHolder = new THREE.Group();
-      lanternHolder.position.set(lx, 8.72 - sag, 0);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.22, 6), matGold);
-      cap.position.y = 0.24;
-      const orb = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.14, 0.38, 8),
-        g % 2 === 0 ? matFireGlow : matWindowGlow
-      );
-      orb.userData.noShadow = true;
-      const halo = new THREE.Sprite(matLanternHalo);
-      halo.scale.set(1.25, 1.25, 1);
-      lanternHolder.add(cap, orb, halo);
-      portal.add(lanternHolder);
-      animated.lanternGarlands.push({ mesh: lanternHolder, baseY: 8.72 - sag, phase: g * 0.65 });
-
-      // Festive triangular harbor bunting pennant halfway between lanterns
-      if (g < 8) {
-        const mt = (g + 0.5) / 8;
-        const mx = -7.1 + mt * 14.2;
-        const msag = Math.sin(mt * Math.PI) * 1.15;
-        const flagMat = new THREE.MeshStandardMaterial({
-          color: pennantColors[g % pennantColors.length],
-          roughness: 0.65,
-          side: THREE.DoubleSide,
-        });
-        const flag = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 3), flagMat);
-        flag.rotation.x = Math.PI;
-        flag.scale.set(1.0, 1.0, 0.12);
-        flag.position.set(mx, 8.76 - msag, 0);
-        portal.add(flag);
-      }
-    }
-    const ropeCurve = new THREE.CatmullRomCurve3(ropePts);
-    const ropeMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(ropeCurve, 20, 0.055, 6, false),
-      matTimber
-    );
-    portal.add(ropeMesh);
-    promenade.add(portal);
     worldGroup.add(promenade);
   }
 
@@ -1000,13 +925,13 @@ export function buildAllMonumentDistricts(scene, pbr) {
       viaduct.add(lintel);
     }
 
-    // Dramatic Cascading Roman Aqueduct Overflow Waterfalls pouring directly beneath the outer Viaduct arches into the turquoise river!
-    const wfLeft = createCliffWaterfall(3.8, 30.5);
-    wfLeft.position.set(-22.2, 0.0, 2.2);
+    // Delicate Soft Roman Aqueduct Spillway Streams (narrow natural arcs tucked in arch shadow — never wide white stickers!)
+    const wfLeft = createCliffWaterfall(1.85, 29.0);
+    wfLeft.position.set(-22.2, 0.0, 1.2);
     viaduct.add(wfLeft);
 
-    const wfRight = createCliffWaterfall(3.8, 30.5);
-    wfRight.position.set(22.2, 0.0, 2.2);
+    const wfRight = createCliffWaterfall(1.85, 29.0);
+    wfRight.position.set(22.2, 0.0, 1.2);
     viaduct.add(wfRight);
 
     // Sculpted Sandstone Cornice Band & Gilded Spandrel Medallions + Terraced Red-Rock Riverbank Boulders!
@@ -1046,40 +971,21 @@ export function buildAllMonumentDistricts(scene, pbr) {
       viaduct.add(rock);
     }
 
-    // Lush Organic Hanging Botanical Vine Cascades & Sculpted Roman Bronze Fire Braziers along Viaduct Parapets!
-    const ivyDark = new THREE.MeshStandardMaterial({ color: 0x2f682e, roughness: 0.85 });
-    const ivySun = new THREE.MeshStandardMaterial({ color: 0x5c963b, roughness: 0.80 });
+    // Subtle Ornate Roman Stone Pilasters & Bronze Fire Braziers along Viaduct Parapets (clean architectural silhouette!)
     for (let v = -3; v <= 3; v++) {
       const vxPos = v * 14.8;
-      // Asymmetric hanging leaf-cluster cascade (eliminates rigid pizza-slice green triangles!)
-      const leafDrops = 4 + (Math.abs(v) % 3);
-      for (let d = 0; d < leafDrops; d++) {
-        const leaf = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(0.72 - d * 0.08, 0),
-          d % 2 === 0 ? ivyDark : ivySun
-        );
-        leaf.position.set(
-          vxPos + 2.8 + Math.sin(v * 2.1 + d * 1.5) * 0.65,
-          deckY - 0.5 - d * 0.95,
-          3.95 + (d % 2) * 0.14
-        );
-        leaf.scale.set(1.15, 0.72, 0.48);
-        viaduct.add(leaf);
-      }
-
-      // Ornate Roman Stone Pilaster + Bronze Fire Brazier + Flickering Ember Flame (replaces white ping-pong spheres!)
       const bx = vxPos - 7.4;
-      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.9, 1.15), matStone);
-      pilaster.position.set(bx, deckY + 1.35, 3.45);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.34, 0.42, 8), matGold);
-      bowl.position.set(bx, deckY + 2.48, 3.45);
-      const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), matFireGlow);
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.8, 1.15), matStone);
+      pilaster.position.set(bx, deckY + 1.3, 3.45);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.34, 0.40, 8), matGold);
+      bowl.position.set(bx, deckY + 2.40, 3.45);
+      const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.30, 0), matFireGlow);
       ember.userData.noShadow = true;
-      ember.scale.set(0.85, 1.35, 0.85);
-      ember.position.set(bx, deckY + 2.88, 3.45);
+      ember.scale.set(0.85, 1.30, 0.85);
+      ember.position.set(bx, deckY + 2.75, 3.45);
       const torchOrb = new THREE.Sprite(matLanternHalo);
-      torchOrb.scale.set(1.35, 1.35, 1);
-      torchOrb.position.set(bx, deckY + 2.95, 3.45);
+      torchOrb.scale.set(1.15, 1.15, 1);
+      torchOrb.position.set(bx, deckY + 2.82, 3.45);
       viaduct.add(pilaster, bowl, ember, torchOrb);
     }
 
@@ -1175,22 +1081,33 @@ export function buildAllMonumentDistricts(scene, pbr) {
     spire.position.y = galleryY + 6.9;
     lh.add(cupola, spire);
 
-    // Twin Rotating Volumetric Lighthouse Beams
+    // Twin Rotating Feathered Lighthouse Searchlight Beams (soft atmospheric mist cones — zero hard white edges!)
     const beamHead = new THREE.Group();
     beamHead.position.y = galleryY + 2.2;
+    const beamCanvas = document.createElement('canvas');
+    beamCanvas.width = 64;
+    beamCanvas.height = 64;
+    const bCtx = beamCanvas.getContext('2d');
+    const bGrad = bCtx.createLinearGradient(0, 0, 0, 64);
+    bGrad.addColorStop(0.0, 'rgba(255, 240, 185, 0.0)');
+    bGrad.addColorStop(0.82, 'rgba(255, 236, 175, 0.50)');
+    bGrad.addColorStop(1.0, 'rgba(255, 246, 210, 0.92)');
+    bCtx.fillStyle = bGrad;
+    bCtx.fillRect(0, 0, 64, 64);
+    const beamTex = new THREE.CanvasTexture(beamCanvas);
     const coneMat = new THREE.MeshBasicMaterial({
-      color: 0xffe8a2,
+      map: beamTex,
       transparent: true,
-      opacity: 0.19,
+      opacity: 0.14,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     for (const dir of [-1, 1]) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(9.5, 68, 14, 1, true), coneMat);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(8.5, 62, 16, 1, true), coneMat);
       cone.userData.noShadow = true;
       cone.rotation.z = dir * (Math.PI / 2);
-      cone.position.x = dir * 35;
+      cone.position.x = dir * 32;
       beamHead.add(cone);
     }
     lh.add(beamHead);

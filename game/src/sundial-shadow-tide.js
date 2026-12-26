@@ -236,8 +236,8 @@ export function createSundialShadowTideSystem(scene, pbr) {
 
         float endFade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
         float topFade = 1.0 - smoothstep(0.88, 1.0, vUv.y);
-        float alpha = (0.34 + crestFoam * 0.52 + caust * 0.22) * endFade * (0.28 + 0.72 * topFade);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        float alpha = (0.18 + crestFoam * 0.34 + caust * 0.14) * endFade * (0.20 + 0.80 * topFade);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.56));
       }
     `,
   });
@@ -306,7 +306,7 @@ export function createSundialShadowTideSystem(scene, pbr) {
   const shadowMat = new THREE.MeshBasicMaterial({
     color: 0x09223a,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.14,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -317,7 +317,7 @@ export function createSundialShadowTideSystem(scene, pbr) {
   const rayMat = new THREE.MeshBasicMaterial({
     color: 0x62f5e6,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.26,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,

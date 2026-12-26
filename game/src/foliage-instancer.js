@@ -278,21 +278,16 @@ export function buildFoliageAndProps(scene, pbr) {
     group.add(fTrunk, fTier1, fTier2, fTier3, fSnowCap);
   }
 
-  // D) Blooming Mediterranean Bougainvillea & Golden Mimosa Trees accenting Harbor & Citadel hillsides!
+  // D) Subtle Natural Golden-Olive Coastal Trees accenting distant Harbor & Lighthouse ridges (NO pink lollipop blobs!)
   const blossomCoords = [
-    { x: -188, z: 144, s: 0.92, col: 0xe85a88 },
-    { x: -162, z: 162, s: 0.86, col: 0xf4b844 },
-    { x: -172, z: 184, s: 0.94, col: 0xe85a88 },
-    { x: -124, z: 102, s: 0.96, col: 0xf4b844 },
-    { x: -96, z: 68, s: 0.92, col: 0xe85a88 },
-    { x: -46, z: 42, s: 1.05, col: 0xf4b844 },
-    { x: 34, z: 12, s: 1.02, col: 0xe85a88 },
-    { x: 228, z: 212, s: 0.95, col: 0xe85a88 },
-    { x: 266, z: 188, s: 0.92, col: 0xf4b844 },
+    { x: -146, z: 170, s: 0.78, col: 0x629642 },
+    { x: -46, z: 42, s: 0.92, col: 0x52883c },
+    { x: 34, z: 12, s: 0.90, col: 0x5a9040 },
+    { x: 266, z: 188, s: 0.84, col: 0x609440 },
   ];
   const bTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.34, 4.4, 7), trunkMat, blossomCoords.length);
-  const bCrown1 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), blossomMat, blossomCoords.length);
-  const bCrown2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.65, 1), blossomMat, blossomCoords.length);
+  const bCrown1 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1), pineCanopyMat, blossomCoords.length);
+  const bCrown2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.65, 1), pineCanopyMat, blossomCoords.length);
   bTrunkInst.castShadow = true;
   bCrown1.castShadow = true;
   bCrown2.castShadow = true;
